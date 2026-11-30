@@ -154,7 +154,7 @@ export default function ProfileScreen() {
     }
   };
 
-  const wellnessProfile = useQuery(api.wellness.getProfile, { userId: userId ?? "" });
+  const wellnessProfile = useQuery(api.wellness.getProfile, isReady && userId ? { userId } : "skip");
   const updateWellness = useMutation(api.wellness.updateProfile);
   const updateBiometric = useMutation(api.users.toggleBiometric);
 
@@ -224,10 +224,10 @@ export default function ProfileScreen() {
   };
 
   React.useEffect(() => {
-    if (userId) {
-      updateWellness({ userId, timezoneOffsetMinutes: new Date().getTimezoneOffset() });
+    if (isReady && userId) {
+      updateWellness({ userId, timezoneOffsetMinutes: new Date().getTimezoneOffset() }).catch(() => {});
     }
-  }, [userId]);
+  }, [isReady, userId]);
 
   const handleSignOut = async () => {
     try {
@@ -421,7 +421,7 @@ export default function ProfileScreen() {
             </View>
 
             {/* Voice Selection Row */}
-            {voiceEnabled && (
+            {voiceEnabled && selectedVoice && (
               <>
                 <View style={styles.divider} />
                 <TouchableOpacity
@@ -436,7 +436,7 @@ export default function ProfileScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ backgroundColor: colors.primary + '14', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
                       <Text style={{ fontFamily: Theme.fontFamily.bold, fontSize: 12, color: colors.primary }}>
-                        {t(`voice.${selectedVoice.id}`, { defaultValue: selectedVoice.displayName })}
+                        {t(`voice.${selectedVoice?.id}`, { defaultValue: selectedVoice?.displayName || "Voice" })}
                       </Text>
                     </View>
                     <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />

@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from "react";
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/convex/_generated/api";
 import { useThemeColors } from "@/context/MoodThemeContext";
@@ -11,15 +11,38 @@ import { getPushPermissionDetails } from "@/utils/notifications";
 import { requestPushSetup } from "@/hooks/usePushNotifications";
 import { phoneNotificationState, testResultKey, type PermissionDetails } from "@/common/pushRegistration";
 
+class PushStatusErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: any) {
+    console.warn("[PUSH] PushStatusRow rendered fallback due to error:", error);
+  }
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
+
 /**
  * Profile -> Phone notifications: shows whether this phone can receive Emotify notifications,
  * offers the right fix (turn on, open settings, try again) and a test notification whose
  * delivery result is shown here. Only the student's own status; no tokens are shown.
  */
 export function PushStatusRow() {
+  return (
+    <PushStatusErrorBoundary>
+      <PushStatusContent />
+    </PushStatusErrorBoundary>
+  );
+}
+
+function PushStatusContent() {
   const colors = useThemeColors();
   const { t } = useLanguage();
-  const status = useQuery(api.pushTokens.getMyPushStatus, {});
+  const { isAuthenticated } = useConvexAuth();
+  const status = useQuery(api.pushTokens.getMyPushStatus, isAuthenticated ? {} : "skip");
   const sendTest = useMutation(api.pushNotifications.sendMyTestNotification);
   const [permission, setPermission] = useState<PermissionDetails | null>(null);
   const [working, setWorking] = useState(false);
@@ -50,9 +73,15 @@ export function PushStatusRow() {
     setWorking(true);
     try {
       await sendTest({});
-      Alert.alert(t("notifications.phone.testSentTitle"), t("notifications.phone.testSentBody"));
+      Alert.alert(
+        t("notifications.phone.testSentTitle", { defaultValue: "Test sent" }),
+        t("notifications.phone.testSentBody", { defaultValue: "A test notification should appear within a minute. The result is shown here." })
+      );
     } catch (error: any) {
-      Alert.alert(t("notifications.phone.testFailedTitle"), String(error?.message || "").split("\n")[0] || t("notifications.phone.testFailedTitle"));
+      Alert.alert(
+        t("notifications.phone.testFailedTitle", { defaultValue: "Couldn't send a test" }),
+        String(error?.message || "").split("\n")[0] || t("notifications.phone.testFailedTitle", { defaultValue: "Couldn't send a test" })
+      );
     } finally {
       setWorking(false);
     }
@@ -60,26 +89,41 @@ export function PushStatusRow() {
 
   const tone = state === "on" ? "#16A34A" : state === "unknown" ? colors.textSecondary : "#D97706";
   const action =
-    state === "blocked" ? t("notifications.phone.openSettings") : state === "off" ? t("notifications.phone.turnOn") : state === "not_registered" ? t("notifications.phone.retry") : null;
+    state === "blocked"
+      ? t("notifications.phone.openSettings", { defaultValue: "Open settings" })
+      : state === "off"
+      ? t("notifications.phone.turnOn", { defaultValue: "Turn on" })
+      : state === "not_registered"
+      ? t("notifications.phone.retry", { defaultValue: "Try again" })
+      : null;
 
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
         <View style={styles.left}>
           <Ionicons name="notifications-outline" size={18} color={colors.textSecondary} style={{ marginRight: 12 }} />
-          <Text style={[styles.label, { color: colors.text }]}>{t("notifications.phone.label")}</Text>
+          <Text style={[styles.label, { color: colors.text }]}>{t("notifications.phone.label", { defaultValue: "Phone notifications" })}</Text>
         </View>
-        <Text style={[styles.value, { color: tone }]}>{t(`notifications.phone.state.${state}`)}</Text>
+        <Text style={[styles.value, { color: tone }]}>
+          {t(`notifications.phone.state.${state}`, { defaultValue: state === "on" ? "On" : state === "off" ? "Off" : state === "blocked" ? "Blocked" : state === "not_registered" ? "Not set up" : "Checking…" })}
+        </Text>
       </View>
       {state !== "on" && state !== "unknown" && (
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          {t(`notifications.phone.help.${state}`)}
+          {t(`notifications.phone.help.${state}`, {
+            defaultValue:
+              state === "blocked"
+                ? "Notifications are turned off for Emotify in your phone settings."
+                : state === "off"
+                ? "Turn on notifications to get reminders and updates on this phone."
+                : "This phone hasn't finished setting up notifications yet.",
+          })}
           {lastProblem ? ` (${lastProblem.stage}: ${lastProblem.errorCode || lastProblem.status})` : ""}
         </Text>
       )}
       {status?.lastTest && (
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          {t("notifications.phone.lastTest")}: {t(`notifications.phone.result.${testResultKey(status.lastTest.pushStatus)}`)}
+          {t("notifications.phone.lastTest", { defaultValue: "Last test" })}: {t(`notifications.phone.result.${testResultKey(status.lastTest.pushStatus)}`, { defaultValue: status.lastTest.pushStatus || "unknown" })}
           {status.lastTest.pushError ? ` (${status.lastTest.pushError})` : ""}
         </Text>
       )}
@@ -91,7 +135,7 @@ export function PushStatusRow() {
         )}
         {state === "on" && (
           <Pressable onPress={test} disabled={working} accessibilityRole="button" style={[styles.button, styles.outline, { borderColor: colors.primary }]}>
-            <Text style={[styles.buttonText, { color: colors.primary }]}>{t("notifications.phone.sendTest")}</Text>
+            <Text style={[styles.buttonText, { color: colors.primary }]}>{t("notifications.phone.sendTest", { defaultValue: "Send a test notification" })}</Text>
           </Pressable>
         )}
       </View>

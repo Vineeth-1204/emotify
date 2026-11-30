@@ -110,9 +110,9 @@ export const PSS10_REVERSE_ITEMS = [4, 5, 7, 8] as const;
 export const PSS10_INSTRUCTION = 'In the last month, how often have you...';
 
 // ─── Screening order & Instruments Definition ───
-export const SCREENING_ORDER = ['phq9', 'gad7', 'pss10', 'pq16'] as const;
+export const SCREENING_ORDER = ['phq9', 'gad7', 'pq16'] as const;
 export type ScreeningType = typeof SCREENING_ORDER[number];
-export type ScreeningInstrumentId = 'phq9' | 'gad7' | 'pq16' | 'pss10';
+export type ScreeningInstrumentId = 'phq9' | 'gad7' | 'pq16';
 
 export interface QuestionnaireDefinition {
   id: ScreeningInstrumentId;
@@ -158,20 +158,6 @@ export const INSTRUMENT_DEFINITIONS: Record<ScreeningInstrumentId, Questionnaire
     questions: GAD7_QUESTIONS,
     options: GAD7_OPTIONS,
   },
-  pss10: {
-    id: 'pss10',
-    title: 'Perceived Stress Scale (PSS-10)',
-    shortTitle: 'Stress & Coping Check',
-    description: 'Reflect on feelings and thoughts regarding unpredictable, uncontrollable, or overloading events in the last month.',
-    instruction: PSS10_INSTRUCTION,
-    version: 'PSS-10.v1',
-    status: 'active',
-    questionCount: 10,
-    minScore: 0,
-    maxScore: 40,
-    questions: PSS10_QUESTIONS,
-    options: PSS10_OPTIONS,
-  },
   pq16: {
     id: 'pq16',
     title: 'Prodromal Questionnaire (PQ-16)',
@@ -190,7 +176,7 @@ export const INSTRUMENT_DEFINITIONS: Record<ScreeningInstrumentId, Questionnaire
 
 /** Total active screening questions administered in the mobile app */
 export const ACTIVE_SCREENING_QUESTIONS_COUNT =
-  PHQ9_QUESTIONS.length + GAD7_QUESTIONS.length + PSS10_QUESTIONS.length + PQ16_QUESTIONS.length;
+  PHQ9_QUESTIONS.length + GAD7_QUESTIONS.length + PQ16_QUESTIONS.length;
 
 
 // ─── Thinking Traps for Reframe Tool ───

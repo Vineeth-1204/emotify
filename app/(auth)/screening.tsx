@@ -24,9 +24,6 @@ import {
   GAD7_QUESTIONS,
   GAD7_OPTIONS,
   GAD7_INSTRUCTION,
-  PSS10_QUESTIONS,
-  PSS10_OPTIONS,
-  PSS10_INSTRUCTION,
   PQ16_QUESTIONS,
   PQ16_OPTIONS,
   PQ16_INSTRUCTION,
@@ -34,7 +31,6 @@ import {
 import {
   scorePHQ9,
   scoreGAD7,
-  scorePSS10,
   scorePQ16,
 } from "@/utils/scoring";
 
@@ -56,15 +52,6 @@ const INSTRUMENTS = [
     options: GAD7_OPTIONS,
     instruction: GAD7_INSTRUCTION,
     scoring: scoreGAD7,
-  },
-  {
-    id: "pss10",
-    title: "Stress & Coping Check",
-    desc: "Reflect on feelings and thoughts regarding stressful events in the last month.",
-    questions: PSS10_QUESTIONS,
-    options: PSS10_OPTIONS,
-    instruction: PSS10_INSTRUCTION,
-    scoring: scorePSS10,
   },
   {
     id: "pq16",
@@ -91,7 +78,6 @@ export default function ScreeningScreen() {
   const [answers, setAnswers] = useState<ScreeningState>({
     phq9: new Array(PHQ9_QUESTIONS.length).fill(null),
     gad7: new Array(GAD7_QUESTIONS.length).fill(null),
-    pss10: new Array(PSS10_QUESTIONS.length).fill(null),
     pq16: new Array(PQ16_QUESTIONS.length).fill(null),
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -183,11 +169,6 @@ export default function ScreeningScreen() {
         pq16Responses[`pq16_q${idx + 1}`] = val;
       });
 
-      const pss10Responses: Record<string, number> = {};
-      (answers.pss10 as number[]).forEach((val, idx) => {
-        pss10Responses[`pss10_q${idx + 1}`] = val;
-      });
-
       // 2. Idempotency key for this submission: reused on every retry (including after an app
       //    restart), so a submission the server already committed is never recorded twice.
       const submissionKey = await getOrCreateSubmissionKey(SecureStore, user.id, () => Crypto.randomUUID());
@@ -201,7 +182,6 @@ export default function ScreeningScreen() {
           phq9: phq9Responses,
           gad7: gad7Responses,
           pq16: pq16Responses,
-          pss10: pss10Responses,
         },
       });
 

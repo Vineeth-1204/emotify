@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
-  Image,
-  Text,
   Animated,
   Easing,
   StyleSheet,
   TouchableOpacity,
   AccessibilityInfo,
 } from 'react-native';
+import { Buddy } from '@/components/svg/Buddy';
 import { useAvatar } from '@/context/AvatarContext';
 import { resolveAvatarPresentationState } from '@/common/avatarPresentation';
 import { AVATAR_EMOTION_STATE, avatarEmotionForState, type AvatarEmotion } from '@/common/avatarEmotion';
@@ -194,7 +193,6 @@ export const EmotyAvatar: React.FC<EmotyAvatarProps> = ({
   const emotion: AvatarEmotion = propEmotion ?? avatarEmotionForState(state);
 
   const character = getEmotyCharacter(effectiveGender);
-  const imageSource = character.expressions?.[state] ?? character.fallbackAsset;
 
   // Rive character: only for companion presence, only when the character has a .riv and the
   // runtime is in this build. Status is tracked per source so switching character starts over.
@@ -208,9 +206,6 @@ export const EmotyAvatar: React.FC<EmotyAvatarProps> = ({
   const riveReady = showRive && riveStatus === 'ready';
   const handleRiveReady = useCallback(() => setRiveLoad({ source: riveSource, status: 'ready' }), [riveSource]);
   const handleRiveUnavailable = useCallback(() => setRiveLoad({ source: riveSource, status: 'failed' }), [riveSource]);
-
-  // Track image loading failure for safe fail-closed rendering
-  const [imageError, setImageError] = useState(false);
 
   // Accessibility: Native Reduced Motion check and event listener
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -405,44 +400,12 @@ export const EmotyAvatar: React.FC<EmotyAvatarProps> = ({
             },
           ]}
         >
-          {!riveReady && imageError && (
-            <View
-              style={[
-                styles.fallbackContainer,
-                {
-                  width: innerSize,
-                  height: innerSize,
-                  borderRadius: innerSize / 2,
-                },
-              ]}
-            >
-              <Text style={[styles.fallbackInitial, { fontSize: Math.max(size * 0.4, 12) }]}>
-                E
-              </Text>
-            </View>
-          )}
-          {!riveReady && !imageError && (
-            <Image
-              source={imageSource}
-              style={[
-                styles.avatarImage,
-                {
-                  width: innerSize,
-                  height: innerSize,
-                  borderRadius: innerSize / 2,
-                  transform: imageTransform,
-                },
-              ]}
-              resizeMode="cover"
-              onError={() => setImageError(true)}
-              accessible={false}
-            />
-          )}
+          {!riveReady && <Buddy kind={effectiveGender === 'girl' ? 'sun' : 'sprout'} size={innerSize} />}
           {character.blink && !riveReady && (
             <Animated.Image
               source={character.blink}
               style={[
-                StyleSheet.absoluteFillObject,
+                StyleSheet.absoluteFill,
                 {
                   width: innerSize,
                   height: innerSize,
@@ -459,7 +422,7 @@ export const EmotyAvatar: React.FC<EmotyAvatarProps> = ({
             // Same framing as the illustration; hidden until the first emotion is applied
             <View
               key={riveSource}
-              style={[StyleSheet.absoluteFillObject, styles.riveLayer, { opacity: riveReady ? 1 : 0, transform: imageTransform }]}
+              style={[StyleSheet.absoluteFill, styles.riveLayer, { opacity: riveReady ? 1 : 0, transform: imageTransform }]}
               pointerEvents="none"
             >
               <EmotyRiveCharacter
@@ -528,7 +491,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#E0F2FE', // Soft matching sky base matching image tone
+    backgroundColor: '#FFFFFF',
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 6,
     elevation: 3,
@@ -542,23 +505,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarImage: {
-    backgroundColor: '#E0F2FE',
-  },
   heroInnerRim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.4)',
     pointerEvents: 'none',
-  },
-  fallbackContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#E0E7FF',
-  },
-  fallbackInitial: {
-    fontWeight: '700',
-    color: '#4F46E5',
   },
 });
 

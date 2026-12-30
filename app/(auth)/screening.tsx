@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, StyleSheet, ActivityIndicator, Text, ScrollView, TouchableOpacity, Linking, BackHandler } from "react-native";
+import { View, StyleSheet, ActivityIndicator, Text, ScrollView, TouchableOpacity, Linking, BackHandler, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Decor } from "@/components/svg/Decor";
+import { PressScale } from "@/components/ui/PressScale";
+import { ONBOARDING as C } from "@/components/ui/OnboardingShell";
 import { useRouter } from "expo-router";
 import { useAppAuth } from "@/utils/auth";
 import { useMutation, useQuery, useConvexConnectionState } from "convex/react";
@@ -8,7 +12,6 @@ import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
 import { Questionnaire } from "@/components/screening/Questionnaire";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
 import { getOrCreateSubmissionKey, clearSubmissionKey } from "@/common/screeningSubmissionKey";
@@ -64,6 +67,13 @@ const INSTRUMENTS = [
   },
 ];
 
+// Each check-in has its own colour, so they can be told apart at a glance
+const LOOKS = {
+  phq9: { icon: "sunny-outline", tint: "#FBF0D6" },
+  gad7: { icon: "leaf-outline", tint: "#FDE8DC" },
+  pq16: { icon: "eye-outline", tint: "#ECEAF8" },
+} as const;
+
 type ScreeningState = Record<string, (number | null)[]>;
 
 const SCREENING_STORE_KEY = "screening_progress";
@@ -85,6 +95,8 @@ export default function ScreeningScreen() {
   // Synchronous guard: a second tap before React re-renders must not submit twice.
   const submittingRef = useRef(false);
   const connection = useConvexConnectionState();
+  const insets = useSafeAreaInsets();
+  const width = Math.min(useWindowDimensions().width, 420);
 
   const safetyStatus = useQuery(api.triage.getMySafetyStatus, user?.id ? {} : "skip");
 
@@ -216,6 +228,10 @@ export default function ScreeningScreen() {
     return instAnswers.every((a) => a !== null);
   });
 
+  const isDone = (id: string) => (answers[id] || []).every((a) => a !== null);
+  const doneCount = INSTRUMENTS.filter((inst) => isDone(inst.id)).length;
+  const nextId = INSTRUMENTS.find((inst) => !isDone(inst.id))?.id;
+
   if (isSubmitting) {
     return (
       <View style={styles.loadingContainer}>
@@ -281,45 +297,46 @@ export default function ScreeningScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={Colors.backgroundGradient as any}
-        style={StyleSheet.absoluteFill}
-      />
-      
-      <View style={styles.header}>
-        {isForceRetest ? (
-          <View style={styles.forcedBanner}>
-            <Ionicons name="alert-circle" size={24} color="#DC2626" />
-            <Text style={styles.forcedBannerText}>
-              Your counselor or doctor has requested a required re-screening test. Please complete the assessments below.
-            </Text>
-          </View>
-        ) : (
-          <>
-            <Text style={styles.headerTitle}>{t("screening.title")}</Text>
-            <Text style={styles.headerSubtitle}>
-              {t("screening.subtitle")}
-            </Text>
-          </>
-        )}
-      </View>
+      <View style={[styles.column, { paddingTop: insets.top }]}>
+        <Decor width={width} sunburst={false} leafScale={0.65} mirror />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <EmotyPresence
-          presence={getEmotyPresence({
-            scene: "screening_intro",
-            answered: INSTRUMENTS.reduce((sum, inst) => sum + getProgress(inst.id, inst.questions.length).answered, 0),
-            total: INSTRUMENTS.reduce((sum, inst) => sum + inst.questions.length, 0),
-            forcedRetest: isForceRetest,
-            safetyActive: isSafetyActive,
-          })}
-          style={{ marginBottom: 16 }}
-        />
-        <View style={styles.cardsContainer}>
+        <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {isForceRetest ? (
+            <View style={styles.forcedBanner}>
+              <Ionicons name="alert-circle" size={24} color="#DC2626" />
+              <Text style={styles.forcedBannerText}>
+                Your counselor or doctor has requested a required re-screening test. Please complete the assessments below.
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.headerTitle}>{t("screening.title")}</Text>
+              <Text style={styles.headerSubtitle}>{t("screening.subtitle")}</Text>
+            </>
+          )}
+
+          <View style={styles.overall} accessibilityLabel={`${doneCount} of ${INSTRUMENTS.length} done`}>
+            {INSTRUMENTS.map((inst, n) => (
+              <View key={inst.id} style={[styles.segment, n < doneCount && styles.segmentOn]} />
+            ))}
+            <Text style={styles.overallText}>{doneCount}/{INSTRUMENTS.length}</Text>
+          </View>
+
+          <EmotyPresence
+            presence={getEmotyPresence({
+              scene: "screening_intro",
+              answered: INSTRUMENTS.reduce((sum, inst) => sum + getProgress(inst.id, inst.questions.length).answered, 0),
+              total: INSTRUMENTS.reduce((sum, inst) => sum + inst.questions.length, 0),
+              forcedRetest: isForceRetest,
+              safetyActive: isSafetyActive,
+            })}
+            style={{ marginBottom: 16 }}
+          />
+
           {INSTRUMENTS.map((inst) => {
             const { answered, percent } = getProgress(inst.id, inst.questions.length);
             const isFinished = percent === 100;
-            const isStarted = percent > 0;
+            const look = LOOKS[inst.id as keyof typeof LOOKS];
             const instTitle =
               inst.id === "phq9"
                 ? t("screening.phq9Title")
@@ -340,48 +357,31 @@ export default function ScreeningScreen() {
             return (
               <TouchableOpacity
                 key={inst.id}
-                style={[
-                  styles.card,
-                  isFinished && styles.cardFinished,
-                  isStarted && !isFinished && styles.cardInProgress,
-                ]}
+                style={[styles.card, { backgroundColor: look.tint }, inst.id === nextId && styles.cardNext]}
                 onPress={() => setSelectedInstrument(inst.id)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
               >
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardInfo}>
-                    <Text style={styles.cardTitle}>{instTitle}</Text>
-                    <Text style={styles.cardDesc}>{instDesc}</Text>
-                  </View>
-                  <View style={styles.statusIcon}>
-                    {isFinished ? (
-                      <Ionicons name="checkmark-circle" size={26} color={Colors.success} />
-                    ) : isStarted ? (
-                      <Ionicons name="time-outline" size={26} color={Colors.primary} />
-                    ) : (
-                      <Ionicons name="ellipse-outline" size={26} color="#CBD5E1" />
-                    )}
+                <View style={[styles.icon, isFinished && styles.iconDone]}>
+                  <Ionicons name={isFinished ? "checkmark" : look.icon} size={22} color={isFinished ? "#FFFFFF" : C.ink} />
+                </View>
+                <View style={styles.cardInfo}>
+                  <Text style={styles.cardTitle}>{instTitle}</Text>
+                  <Text style={styles.cardDesc}>{instDesc}</Text>
+                  <View style={styles.progressRow}>
+                    <View style={styles.progressBarBg}>
+                      <View style={[styles.progressBarFill, { width: `${percent}%` }]} />
+                    </View>
+                    <Text style={styles.progressText}>{isFinished ? t("common.done") : `${answered}/${inst.questions.length}`}</Text>
                   </View>
                 </View>
-
-                <View style={styles.progressContainer}>
-                  <View style={styles.progressTextRow}>
-                    <Text style={styles.progressLabel}>
-                      {isFinished ? t("common.done") : isStarted ? "In Progress" : "Not Started"}
-                    </Text>
-                    <Text style={styles.progressPercent}>{percent}% ({answered}/{inst.questions.length})</Text>
-                  </View>
-                  <View style={styles.progressBarBg}>
-                    <View style={[styles.progressBarFill, { width: `${percent}%` }]} />
-                  </View>
-                </View>
+                <Ionicons name="chevron-forward" size={20} color={C.muted} />
               </TouchableOpacity>
             );
           })}
-        </View>
-      </ScrollView>
+        </ScrollView>
 
-      <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: Math.max(16, insets.bottom + 8) }]}>
         {submitError && (
           <View style={styles.submitError} accessibilityLiveRegion="polite" accessibilityRole="alert">
             <Ionicons name="information-circle-outline" size={20} color={Colors.textSecondary} />
@@ -402,179 +402,59 @@ export default function ScreeningScreen() {
             </TouchableOpacity>
           </View>
         )}
-        <TouchableOpacity
-          style={[styles.submitButton, !allCompleted && styles.submitButtonDisabled]}
-          onPress={() => finishScreening()}
-          disabled={!allCompleted}
-        >
-          <Text style={styles.submitButtonText}>{submitError ? t("screening.submit.retry") : t("common.submit")}</Text>
-          <Ionicons name="arrow-forward" size={20} color={Colors.white} />
-        </TouchableOpacity>
+          <PressScale
+            style={[styles.submitButton, !allCompleted && styles.submitButtonDisabled]}
+            onPress={() => finishScreening()}
+            disabled={!allCompleted}
+            accessibilityRole="button"
+          >
+            <Text style={styles.submitButtonText}>{submitError ? t("screening.submit.retry") : t("common.submit")}</Text>
+          </PressScale>
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
+  container: { flex: 1, backgroundColor: C.bg },
+  column: { flex: 1, width: "100%", maxWidth: 420, alignSelf: "center" },
   loadingContainer: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: C.bg,
     justifyContent: "center",
     alignItems: "center",
   },
-  header: {
-    paddingHorizontal: Theme.spacing.xl,
-    paddingTop: 60,
-    paddingBottom: Theme.spacing.md,
-  },
-  headerTitle: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 26,
-    color: '#0F172A',
-    marginBottom: 6,
-  },
-  headerSubtitle: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 14,
-    color: '#64748B',
-    lineHeight: 20,
-  },
-  scrollContent: {
-    paddingHorizontal: Theme.spacing.xl,
-    paddingBottom: 140,
-  },
-  cardsContainer: {
-    gap: 16,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#64748B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  cardFinished: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#10B981',
-  },
-  cardInProgress: {
-    backgroundColor: '#FFFFFF',
-    borderColor: Colors.primary,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
-  cardInfo: {
-    flex: 1,
-    marginRight: Theme.spacing.md,
-  },
-  cardTitle: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 18,
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  cardDesc: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 13,
-    color: '#64748B',
-    lineHeight: 18,
-  },
-  statusIcon: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  progressContainer: {
-    width: '100%',
-  },
-  progressTextRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  progressLabel: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 12,
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  progressPercent: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 13,
-    color: Colors.primary,
-  },
-  progressBarBg: {
-    height: 8,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: Colors.primary,
-    borderRadius: 4,
-  },
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: Theme.spacing.xl,
-    paddingBottom: 40,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  submitButton: {
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.primary,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  submitButtonDisabled: {
-    backgroundColor: '#E2E8F0',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  submitButtonText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 16,
-    color: Colors.white,
-  },
+  scrollContent: { paddingHorizontal: 24, paddingTop: 56, paddingBottom: 16 },
+  headerTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 32, lineHeight: 40, color: C.ink, marginBottom: 8 },
+  headerSubtitle: { fontFamily: Theme.fontFamily.medium, fontSize: 16, lineHeight: 24, color: C.muted },
+  overall: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 20, marginBottom: 20 },
+  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: "rgba(31, 42, 36, 0.12)" },
+  segmentOn: { backgroundColor: C.green },
+  overallText: { fontFamily: Theme.fontFamily.bold, fontSize: 13, color: C.muted },
+  card: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, marginBottom: 12, borderRadius: 32, borderCurve: "continuous", borderWidth: 2, borderColor: "transparent" },
+  // The one to do next stands out
+  cardNext: { borderColor: C.charcoal },
+  icon: { width: 48, height: 48, borderRadius: 24, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  iconDone: { backgroundColor: C.green },
+  cardInfo: { flex: 1, minWidth: 0 },
+  cardTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 17, color: C.ink, marginBottom: 2 },
+  cardDesc: { fontFamily: Theme.fontFamily.medium, fontSize: 13, lineHeight: 18, color: C.muted },
+  progressRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
+  progressBarBg: { flex: 1, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF", overflow: "hidden" },
+  progressBarFill: { height: "100%", backgroundColor: C.green, borderRadius: 3 },
+  progressText: { fontFamily: Theme.fontFamily.bold, fontSize: 12, color: C.ink },
+  footer: { paddingHorizontal: 24, paddingTop: 8 },
+  submitButton: { minHeight: 56, borderRadius: 999, backgroundColor: C.charcoal, alignItems: "center", justifyContent: "center" },
+  submitButtonDisabled: { opacity: 0.45 },
+  submitButtonText: { fontFamily: Theme.fontFamily.bold, fontSize: 16, color: "#FFFFFF" },
   waitingText: {
     marginTop: 16,
     marginHorizontal: Theme.spacing.xl,
     fontFamily: Theme.fontFamily.medium,
     fontSize: 14,
     lineHeight: 20,
-    color: '#64748B',
+    color: '#736B66',
     textAlign: 'center',
   },
   submitError: {
@@ -588,7 +468,7 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fontFamily.medium,
     fontSize: 14,
     lineHeight: 20,
-    color: '#475569',
+    color: '#5F4A3C',
   },
   forcedBanner: {
     backgroundColor: '#FEF2F2',

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Tabs, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
+import { TopTabs } from "expo-router/js-top-tabs";
 import { useThemeColors } from "@/context/MoodThemeContext";
 import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
@@ -7,16 +8,20 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAppAuth } from "@/utils/auth";
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { View, Text, StyleSheet, Linking, Alert, Platform, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, ColorValue, Linking, Alert, Platform, TouchableOpacity, ScrollView } from "react-native";
 import { Button } from "@/components/ui/Button";
-import { BlurView } from "expo-blur";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LiquidTabBar } from "@/components/ui/LiquidTabBar";
 
 import { EmotyPresence } from "@/components/avatar/EmotyPresence";
 import { getEmotyPresence } from "@/common/emotyPresence";
 
 import { useLanguage } from "@/context/LanguageContext";
 import { CRISIS_RESOURCES, HELPLINE_DIAL_URL, EMERGENCY_DIAL_URL } from "@/common/crisisResources";
+import { useAccount } from "@/utils/useAccount";
+
+function TabIcon({ name, color, focused }: { name: string; color: ColorValue; focused: boolean }) {
+  return <Ionicons name={(focused ? name : `${name}-outline`) as keyof typeof Ionicons.glyphMap} size={22} color={color as string} />;
+}
 
 export default function TabLayout() {
   const { user, isAuthenticated, logout } = useAppAuth();
@@ -25,11 +30,10 @@ export default function TabLayout() {
 
   const router = useRouter();
   const [dismissedEmergency, setDismissedEmergency] = useState(false);
-  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const { t } = useLanguage();
 
-  const appUser = useQuery(api.users.getByClerkId, isReady ? {
+  const appUser = useAccount(isReady ? {
     clerkId: user!.id,
   } : "skip");
 
@@ -86,7 +90,7 @@ export default function TabLayout() {
     // Safety screen keeps the base palette; the decorative mood theme never applies here.
     const safetyColors = Colors;
     return (
-      <View style={[styles.container, { padding: Theme.spacing.xl, paddingTop: 80, backgroundColor: safetyColors.white }]}>
+      <View style={[styles.container, { backgroundColor: '#FDF1E7' }]}>
         <TouchableOpacity
           style={styles.closeButton}
           onPress={() => {
@@ -95,126 +99,107 @@ export default function TabLayout() {
             recordEmergencyDismissal({}).catch((err) => console.warn("Failed to record dismissal:", err));
           }}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
         >
-          <Ionicons name="close" size={28} color={safetyColors.textSecondary} />
+          <Ionicons name="close" size={24} color={safetyColors.textSecondary} />
         </TouchableOpacity>
-        <View style={{ alignItems: 'center', marginBottom: 20 }}>
-          <EmotyPresence presence={getEmotyPresence({ scene: "safety" })} layout="stacked" size="md" />
-        </View>
-        {/* Calm, direct heading; the approved crisis guidance and every action below are unchanged. */}
-        <Text style={[styles.emergencyTitle, { color: safetyColors.text, textAlign: 'center' }]} accessibilityRole="header">
-          {t("screening.result.immediateSafety.heading")}
-        </Text>
-        <Text style={[styles.emergencyText, { color: safetyColors.text, textAlign: 'center', marginVertical: Theme.spacing.xl, fontSize: 18 }]}>
-          We're concerned for your safety. If you're in danger now, please call emergency services immediately.
-        </Text>
-        
-        <View style={{ gap: Theme.spacing.md }}>
-          <Button 
-            title={`Call Emergency Services (${CRISIS_RESOURCES.emergencyNumber})`} 
-            onPress={() => Linking.openURL(EMERGENCY_DIAL_URL)} 
-            variant="primary" 
-            size="lg" 
-          />
-          <Button 
-            title={`Call ${CRISIS_RESOURCES.helplineName} (${CRISIS_RESOURCES.helplineNumber})`} 
-            onPress={() => Linking.openURL(HELPLINE_DIAL_URL)} 
-            variant="outline" 
-            size="lg" 
-          />
-          {appUser?.emergencyContactPhone && (
-            <Button 
-              title={`Call ${appUser.emergencyContactName || 'Emergency Contact'}`} 
-              onPress={() => Linking.openURL(`tel:${appUser.emergencyContactPhone}`)} 
-              variant="outline" 
-              size="lg" 
+        <ScrollView contentContainerStyle={styles.safetyContent} bounces={false} overScrollMode="never">
+          <EmotyPresence presence={{ ...getEmotyPresence({ scene: "safety" }), line: null }} layout="stacked" size="lg" />
+          <Text style={[styles.emergencyTitle, { color: safetyColors.text }]} accessibilityRole="header">
+            {t("screening.result.immediateSafety.heading")}
+          </Text>
+          <Text style={[styles.emergencyText, { color: safetyColors.textSecondary }]}>
+            If you're in danger now, call 112.
+          </Text>
+
+          <View style={styles.safetyActions}>
+            <Button
+              title={`Call Emergency (${CRISIS_RESOURCES.emergencyNumber})`}
+              onPress={() => Linking.openURL(EMERGENCY_DIAL_URL)}
             />
-          )}
-          <Button 
-            title="Talk to Counsellor Now" 
-            onPress={handleTalkToCounselor} 
-            variant="outline" 
-            size="lg" 
-          />
-          <View style={{ height: 40 }} />
-          <Text style={{ color: safetyColors.textSecondary, textAlign: 'center', marginBottom: 10 }}>Or try a grounding exercise:</Text>
-          <Button 
-            title="5-4-3-2-1 Sensory Grounding" 
+            <View style={styles.safetyRow}>
+              <Button
+                title={`${CRISIS_RESOURCES.helplineName} ${CRISIS_RESOURCES.helplineNumber}`}
+                onPress={() => Linking.openURL(HELPLINE_DIAL_URL)}
+                variant="outline"
+                size="sm"
+                style={[styles.safetyHalf, styles.tintBlue]}
+              />
+              {appUser?.emergencyContactPhone && (
+                <Button
+                  title={`Call ${appUser.emergencyContactName || 'Contact'}`}
+                  onPress={() => Linking.openURL(`tel:${appUser.emergencyContactPhone}`)}
+                  variant="outline"
+                  size="sm"
+                  style={[styles.safetyHalf, styles.tintCream]}
+                />
+              )}
+            </View>
+            <Button title="Talk to Counsellor Now" onPress={handleTalkToCounselor} variant="outline" style={styles.tintLilac} />
+          </View>
+
+          <TouchableOpacity
+            style={styles.groundingLink}
+            accessibilityRole="button"
             onPress={() => router.push({
               pathname: "/(auth)/tools/grounding",
               // The server links the latest triage to crisis-blocker sessions.
               params: { sourceType: "crisis_blocker" }
-            } as any)} 
-            size="lg" 
-          />
-        </View>
+            } as any)}
+          >
+            <Text style={[styles.groundingText, { color: safetyColors.text }]}>Try a grounding exercise</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
     );
   }
 
   const isScreeningComplete = (!!appUser?.screeningComplete) && !safetyStatus?.forceRetest;
 
+  // A real pager: the next page comes into view under the finger
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: [
-          styles.tabBar,
-          {
-            bottom: insets.bottom > 0 ? insets.bottom + 8 : 20,
-          }
-        ],
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: styles.tabBarLabel,
-        tabBarBackground: () => (
-          Platform.OS === 'ios' ? (
-            <BlurView intensity={80} style={StyleSheet.absoluteFill} />
-          ) : (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.95)' }]} />
-          )
-        ),
-      }}
-    >
-      <Tabs.Screen
+    <TopTabs tabBarPosition="bottom" tabBar={(props) => <LiquidTabBar {...props} />}>
+      <TopTabs.Screen
         name="index"
         options={{
           title: t("nav.home"),
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "home" : "home-outline"} size={24} color={color} />
+            <TabIcon name="home" color={color} focused={focused} />
           ),
         }}
       />
-      <Tabs.Screen
+      {/* Out of reach (bar and swipe) until screening is done */}
+      <TopTabs.Protected guard={isScreeningComplete}>
+        <TopTabs.Screen
         name="tools"
         options={{
           title: t("nav.tools"),
-          href: isScreeningComplete ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "apps" : "apps-outline"} size={24} color={color} />
+            <TabIcon name="apps" color={color} focused={focused} />
           ),
         }}
       />
-      <Tabs.Screen
+        <TopTabs.Screen
         name="insights"
         options={{
           title: t("nav.insights"),
-          href: isScreeningComplete ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "stats-chart" : "stats-chart-outline"} size={24} color={color} />
+            <TabIcon name="stats-chart" color={color} focused={focused} />
           ),
         }}
       />
-      <Tabs.Screen
+      </TopTabs.Protected>
+      <TopTabs.Screen
         name="profile"
         options={{
           title: t("nav.profile"),
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "person" : "person-outline"} size={24} color={color} />
+            <TabIcon name="person" color={color} focused={focused} />
           ),
         }}
       />
-    </Tabs>
+    </TopTabs>
   );
 }
 
@@ -222,38 +207,41 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  tabBar: {
-    position: 'absolute',
-    bottom: 25,
-    left: 20,
-    right: 20,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: 'transparent',
-    borderTopWidth: 0,
-    paddingBottom: Platform.OS === 'ios' ? 20 : 8,
-    paddingTop: 8,
-    ...Theme.shadows.tertiary,
-    elevation: 8,
-    overflow: 'hidden',
-  },
-  tabBarLabel: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 10,
-    marginTop: 4,
-  },
   emergencyTitle: {
     fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.xxl,
+    fontSize: 20,
+    textAlign: 'center',
+    marginTop: 16,
   },
   emergencyText: {
     fontFamily: Theme.fontFamily.medium,
+    fontSize: 14,
+    textAlign: 'center',
+    marginTop: 6,
+    marginBottom: 24,
+  },
+  safetyContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  safetyActions: { width: '100%', maxWidth: 360, gap: 10 },
+  safetyRow: { flexDirection: 'row', gap: 10 },
+  safetyHalf: { flex: 1, minHeight: 44, paddingHorizontal: 8 },
+  groundingLink: { minHeight: 44, justifyContent: 'center', marginTop: 16, paddingHorizontal: 20, borderRadius: 22, backgroundColor: '#DCEBD3' },
+  tintBlue: { backgroundColor: '#D6EAF5', borderWidth: 0 },
+  tintCream: { backgroundColor: '#FBE7B5', borderWidth: 0 },
+  tintLilac: { backgroundColor: '#E2DEF8', borderWidth: 0 },
+  groundingText: {
+    fontFamily: Theme.fontFamily.medium,
+    fontSize: 13,
   },
   closeButton: {
     position: 'absolute',
-    top: 50,
-    right: 20,
-    padding: 8,
+    top: 44,
+    right: 14,
+    padding: 10,
     zIndex: 10,
   }
 });

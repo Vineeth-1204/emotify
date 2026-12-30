@@ -10,12 +10,13 @@ import React from "react";
 import { View, StyleSheet, ScrollView } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import { SensoryGroundingPlayer } from "@/components/grounding/SensoryGroundingPlayer";
 import { SENSORY_54321_PROTOCOL } from "@/constants/GroundingProtocols";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
 
 export default function GroundingScreen() {
   const router = useRouter();
+  const bars = useSystemBarShade();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     sourceType?: string;
@@ -39,8 +40,7 @@ export default function GroundingScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#F0FDF4", "#DCFCE7", "#F8FAFC"]} style={StyleSheet.absoluteFill} />
-      <ScrollView
+      <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never"
         contentContainerStyle={[
           styles.scrollContent,
           { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 },
@@ -57,9 +57,10 @@ export default function GroundingScreen() {
           onComplete={(_logId) => {
             // Player shows completion screen with a Return button
           }}
-          themeColor="#16A34A"
+          themeColor="#33302D"
         />
       </ScrollView>
+      {bars.shade("#FDFBF6")}
     </View>
   );
 }
@@ -67,7 +68,7 @@ export default function GroundingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F0FDF4",
+    backgroundColor: "#FDFBF6",
   },
   scrollContent: {
     paddingHorizontal: 20,

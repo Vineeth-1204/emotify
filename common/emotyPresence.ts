@@ -66,14 +66,14 @@ export interface EmotyPresence {
 
 export const EMOTY_LINES = {
   safety: "I'm right here with you. You don't have to face this alone.",
-  concerned: "I'm right here with you. Support is available whenever you need it.",
-  homeJustScreened: "Thanks for finishing your check-in. Let's take today one step at a time.",
-  homeJustScreenedHighRisk: "Thank you for sharing all of that. The support options above are here for you.",
+  concerned: "I'm with you. Help is here if you want it.",
+  homeJustScreened: "That's done. One thing at a time now.",
+  homeJustScreenedHighRisk: "Thank you for telling me. The support above is for you.",
   checkin: {
-    good: "Love hearing that. Let's keep the good going.",
-    calm: "Calm is a nice place to be.",
-    low: "Thanks for telling me. Low days happen, and that's okay.",
-    heavy: "That sounds heavy. I'm glad you checked in with me.",
+    good: "That's good to hear.",
+    calm: "Calm is nice.",
+    low: "Low days happen. Thanks for telling me.",
+    heavy: "That sounds heavy. I'm glad you told me.",
   } as Record<CheckinMood, string>,
   screeningStart: "I'll be right here with you. Answer what feels true for you; there are no wrong answers.",
   screeningRetest: "Your support team asked for a fresh check-in. I'll be right here with you.",

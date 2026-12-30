@@ -56,12 +56,12 @@ export const SmellIcon: React.FC<SensoryIconProps> = ({ size = 28, color = '#EC4
 );
 
 // 1: TASTE (Wholesome mint leaf / water sip)
-export const TasteIcon: React.FC<SensoryIconProps> = ({ size = 28, color = '#8B5CF6', fillColor = '#FAF5FF', style }) => (
+export const TasteIcon: React.FC<SensoryIconProps> = ({ size = 28, color = '#6B4C38', fillColor = '#FBF9F8', style }) => (
   <Svg width={size} height={size} viewBox="0 0 48 48" style={style} accessibilityLabel="Taste">
     <Circle cx="24" cy="24" r="20" fill={fillColor} stroke={color} strokeWidth="2.5" />
     <Path
       d="M24 14C24 14 16 23 16 27C16 31.4 19.6 35 24 35C28.4 35 32 31.4 32 27C32 23 24 14 24 14Z"
-      fill="#DDD6FE"
+      fill="#E5EAD7"
       stroke={color}
       strokeWidth="2.5"
       strokeLinejoin="round"

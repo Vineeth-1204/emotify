@@ -354,6 +354,6 @@ describe("integration in the app (source checks; device behaviour is verified ma
       "android.permission.POST_NOTIFICATIONS",
       "android.permission.RECORD_AUDIO",
     ]);
-    expect(JSON.parse(read("package.json")).dependencies["expo-speech-recognition"]).toBe("~3.1.3");
+    expect(JSON.parse(read("package.json")).dependencies["expo-speech-recognition"]).toBe("^58.2.0"); // the release for Expo SDK 58
   });
 });

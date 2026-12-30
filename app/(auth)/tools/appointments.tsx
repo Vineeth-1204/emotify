@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, TextInput, ActivityIndicator, Alert, Animated, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert, Animated, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { usePaginatedQuery, useMutation, useQuery, useConvexAuth } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -11,169 +11,53 @@ import { Calendar } from "react-native-calendars";
 import { EmotyAvatar } from "@/components/avatar/EmotyAvatar";
 import { CRISIS_RESOURCES } from "@/common/crisisResources";
 import * as Crypto from "expo-crypto";
+import { Theme } from "@/constants/Theme";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
+import { useAccount } from "@/utils/useAccount";
+import { initialWindowMetrics } from "react-native-safe-area-context";
+import { PopupModal, Sheet, SheetScroll } from "@/components/ui/PopupModal";
 
 const HOURS = Array.from({ length: 12 }, (_, i) => (i + 1).toString().padStart(2, '0'));
-const MINUTES = Array.from({ length: 60 }, (_, i) => i.toString().padStart(2, '0'));
+const MINUTES = Array.from({ length: 12 }, (_, i) => (i * 5).toString().padStart(2, '0'));
 const PERIODS = ['AM', 'PM'];
 
-const TimeScroller = ({ selectedTime, onTimeChange, colors }: { selectedTime: string, onTimeChange: (val: string) => void, colors: any }) => {
-  const [hour, setHour] = React.useState("10");
-  const [minute, setMinute] = React.useState("00");
-  const [period, setPeriod] = React.useState("AM");
+const TimeScroller = ({ selectedTime, onTimeChange }: { selectedTime: string, onTimeChange: (val: string) => void }) => {
+  const [, h = "10", m = "00", period = "AM"] = selectedTime.match(/^(\d+):(\d+) (AM|PM)$/) ?? [];
 
+  // Shown as chosen, so it must be sent as chosen
   React.useEffect(() => {
-    if (selectedTime) {
-      const parts = selectedTime.split(/[: ]/);
-      if (parts.length === 3) {
-        setHour(parts[0]);
-        setMinute(parts[1]);
-        setPeriod(parts[2]);
-      }
-    } else {
-      onTimeChange(`${hour}:${minute} ${period}`);
-    }
+    if (!selectedTime) onTimeChange(`${h}:${m} ${period}`);
   }, []);
 
-  const updateTime = (h: string, m: string, p: string) => {
-    setHour(h); setMinute(m); setPeriod(p);
-    onTimeChange(`${h}:${m} ${p}`);
-  };
-
-  const CLOCK_SIZE = 140;
-  const CENTER = CLOCK_SIZE / 2;
-  const RADIUS = CLOCK_SIZE / 2 - 16;
-
-  const renderHours = () => {
-    return Array.from({ length: 12 }, (_, i) => i + 1).map((h) => {
-      const angle = (h / 12) * Math.PI * 2;
-      const x = CENTER + RADIUS * Math.sin(angle) - 14;
-      const y = CENTER - RADIUS * Math.cos(angle) - 14;
-      const hStr = h.toString().padStart(2, '0');
-      const isSelected = hour === hStr;
-
-      return (
-        <TouchableOpacity
-          key={`h-${h}`}
-          onPress={() => updateTime(hStr, minute, period)}
-          style={{
-            position: 'absolute',
-            left: x,
-            top: y,
-            width: 28,
-            height: 28,
-            borderRadius: 14,
-            backgroundColor: isSelected ? colors.primary : 'transparent',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <Text style={{ color: isSelected ? '#fff' : colors.text, fontWeight: isSelected ? 'bold' : 'normal', fontSize: 12 }}>{h}</Text>
-        </TouchableOpacity>
-      );
-    });
-  };
-
-  const renderMinutes = () => {
-    // Show 00, 05, 10, 15... 55
-    return Array.from({ length: 12 }, (_, i) => i * 5).map((m) => {
-      const angle = (m / 60) * Math.PI * 2;
-      const x = CENTER + RADIUS * Math.sin(angle) - 14;
-      const y = CENTER - RADIUS * Math.cos(angle) - 14;
-      const mStr = m.toString().padStart(2, '0');
-      const isSelected = minute === mStr;
-
-      return (
-        <TouchableOpacity
-          key={`m-${m}`}
-          onPress={() => updateTime(hour, mStr, period)}
-          style={{
-            position: 'absolute',
-            left: x,
-            top: y,
-            width: 28,
-            height: 28,
-            borderRadius: 14,
-            backgroundColor: isSelected ? colors.primary : 'transparent',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <Text style={{ color: isSelected ? '#fff' : colors.text, fontWeight: isSelected ? 'bold' : 'normal', fontSize: 12 }}>{mStr}</Text>
-        </TouchableOpacity>
-      );
-    });
-  };
-
-  const renderClock = (type: "hour" | "minute") => {
-    let angle = 0;
-    if (type === "hour") {
-      angle = (parseInt(hour, 10) / 12) * Math.PI * 2;
-    } else {
-      angle = (parseInt(minute, 10) / 60) * Math.PI * 2;
-    }
-
-    return (
-      <View style={{ width: CLOCK_SIZE, height: CLOCK_SIZE, borderRadius: CLOCK_SIZE / 2, backgroundColor: colors.surface, position: 'relative' }}>
-        {/* Hand Line */}
-        <View style={{ 
-          position: 'absolute', 
-          left: CENTER - 1, 
-          top: CENTER - RADIUS, 
-          width: 2, 
-          height: RADIUS, 
-          backgroundColor: colors.primary,
-          transform: [
-            { translateY: RADIUS / 2 },
-            { rotate: `${angle}rad` },
-            { translateY: -RADIUS / 2 }
-          ]
-        }} />
-        
-        {/* Center Dot */}
-        <View style={{ position: 'absolute', top: CENTER - 4, left: CENTER - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />
-        
-        {type === "hour" ? renderHours() : renderMinutes()}
-      </View>
-    );
-  };
+  const chips = (options: string[], value: string, pick: (v: string) => void, name: string, style: any) => (
+    <View style={styles.chipGrid}>
+      {options.map((option) => {
+        const on = option === value;
+        return (
+          <TouchableOpacity key={option} onPress={() => pick(option)} style={[styles.chip, style, on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={`${name} ${option}`} accessibilityState={{ selected: on }}>
+            <Text style={[styles.tabText, on && styles.tabTextOn]}>{option}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
 
   return (
-    <View style={{ alignItems: 'center', marginBottom: 20 }}>
-      {/* Time Display */}
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 20 }}>
-        <Text style={{ fontSize: 32, fontWeight: 'bold', color: colors.text }}>{hour}:{minute}</Text>
-        <View style={{ flexDirection: 'row', marginLeft: 16, backgroundColor: colors.surface, borderRadius: 8, overflow: 'hidden' }}>
-          <TouchableOpacity 
-            onPress={() => updateTime(hour, minute, "AM")}
-            style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: period === "AM" ? colors.primary : 'transparent' }}
-          >
-            <Text style={{ color: period === "AM" ? '#fff' : colors.text, fontWeight: 'bold' }}>AM</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            onPress={() => updateTime(hour, minute, "PM")}
-            style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: period === "PM" ? colors.primary : 'transparent' }}
-          >
-            <Text style={{ color: period === "PM" ? '#fff' : colors.text, fontWeight: 'bold' }}>PM</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Clocks side by side */}
-      <View style={{ flexDirection: 'column', gap: 20 }}>
-        <View style={{ alignItems: 'center' }}>
-          <Text style={{ color: colors.textMuted, marginBottom: 8, fontWeight: '600' }}>Hour</Text>
-          {renderClock("hour")}
-        </View>
-        <View style={{ alignItems: 'center' }}>
-          <Text style={{ color: colors.textMuted, marginBottom: 8, fontWeight: '600' }}>Minute</Text>
-          {renderClock("minute")}
-        </View>
-      </View>
+    <View style={styles.timeBox}>
+      <Text style={styles.timeValue}>{h}:{m} {period}</Text>
+      {chips(PERIODS, period, (v) => onTimeChange(`${h}:${m} ${v}`), "", styles.chipHalf)}
+      <Text style={styles.muted}>Hour</Text>
+      {chips(HOURS, h, (v) => onTimeChange(`${v}:${m} ${period}`), "Hour", styles.chipSixth)}
+      <Text style={styles.muted}>Minute</Text>
+      {chips(MINUTES, m, (v) => onTimeChange(`${h}:${v} ${period}`), "Minute", styles.chipSixth)}
     </View>
   );
 };
 
 type TabStatus = "pending" | "waiting" | "accepted" | "rejected" | "completed" | "cancelled";
+
+const INK = "#33302D";
+const REQUEST_TINTS: Record<string, string> = { completed: "#D9EFCB", scheduled: "#E3F0F6", assigned: "#E3F0F6", dismissed: "#F3EFE9", cancelled: "#F3EFE9" };
 
 const TAB_LABELS: Record<TabStatus, string> = {
   pending: "Requested",
@@ -185,6 +69,7 @@ const TAB_LABELS: Record<TabStatus, string> = {
 };
 
 export default function AppointmentsScreen() {
+  const bars = useSystemBarShade();
   const router = useRouter();
   const colors = useThemeColors();
   const { user, isAuthenticated } = useAppAuth();
@@ -192,7 +77,7 @@ export default function AppointmentsScreen() {
   const isReady = Boolean(isAuthenticated && isConvexAuthed && user?.id);
   const clerkId = user?.id || "";
 
-  const dbUser = useQuery(api.users.getByClerkId, isReady ? { clerkId } : "skip");
+  const dbUser = useAccount(isReady ? { clerkId } : "skip");
 
   // Pagination Query
   const {
@@ -454,20 +339,7 @@ export default function AppointmentsScreen() {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* HEADER */}
-      <View style={{ paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20 }}>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginBottom: 16 }}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={[styles.title, { color: colors.text }]}>Appointments</Text>
-          <TouchableOpacity onPress={() => setShowCreate(true)} style={[styles.createBtn, { backgroundColor: colors.primary }]}>
-            <Ionicons name="add" size={20} color="#fff" />
-          </TouchableOpacity>
-        </View>
-      </View>
-
+    <View style={[styles.container, { backgroundColor: "#FDFBF6" }]}>
       {/* CELEBRATION OVERLAY */}
       {celebrating && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 9999, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background + 'EE' }]}>
@@ -493,199 +365,146 @@ export default function AppointmentsScreen() {
         </View>
       )}
 
-      {/* COUNSELOR SUPPORT STATUS CARD */}
-      <View style={{ paddingHorizontal: 20, marginBottom: 12 }}>
+      <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={styles.page}>
+        {/* HEADER */}
+        <View style={styles.header}>
+          <View style={[styles.blob, styles.blobTop]} />
+          <View style={[styles.blob, styles.blobLow]} />
+          <TouchableOpacity onPress={() => router.back()} style={styles.circle} accessibilityRole="button" accessibilityLabel="Back">
+            <Ionicons name="chevron-back" size={22} color={INK} />
+          </TouchableOpacity>
+          <View style={styles.titleRow}>
+            <Text style={styles.title} accessibilityRole="header">Appointments</Text>
+            <TouchableOpacity onPress={() => setShowCreate(true)} style={styles.createBtn} accessibilityRole="button" accessibilityLabel="New appointment">
+              <Ionicons name="add" size={18} color="#FFFFFF" />
+              <Text style={styles.pillText}>Book</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* COUNSELOR SUPPORT STATUS CARD */}
         {myCounsellorRequests && myCounsellorRequests.length > 0 ? (
-          <View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: (colors.border as string) || '#e5e7eb' }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="chatbubbles-outline" size={18} color={colors.primary} />
-                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>Counselor Support</Text>
+          <View style={styles.panel}>
+            <View style={styles.panelHead}>
+              <View style={[styles.iconDot, { backgroundColor: "#ECEAF8" }]}>
+                <Ionicons name="chatbubbles" size={16} color={INK} />
               </View>
-              <View style={{
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 12,
-                backgroundColor:
-                  myCounsellorRequests[0].status === 'completed' ? '#dcfce7' :
-                  myCounsellorRequests[0].status === 'scheduled' || myCounsellorRequests[0].status === 'assigned' ? '#dbeafe' :
-                  myCounsellorRequests[0].status === 'dismissed' || myCounsellorRequests[0].status === 'cancelled' ? '#f3f4f6' :
-                  '#fef3c7',
-              }}>
-                <Text style={{
-                  fontSize: 12,
-                  fontWeight: '700',
-                  textTransform: 'capitalize',
-                  color:
-                    myCounsellorRequests[0].status === 'completed' ? '#166534' :
-                    myCounsellorRequests[0].status === 'scheduled' || myCounsellorRequests[0].status === 'assigned' ? '#1e40af' :
-                    myCounsellorRequests[0].status === 'dismissed' || myCounsellorRequests[0].status === 'cancelled' ? '#6b7280' :
-                    '#b45309',
-                }}>
+              <Text style={[styles.panelTitle, styles.grow]}>Counsellor support</Text>
+              <View style={[styles.badge, { backgroundColor: REQUEST_TINTS[myCounsellorRequests[0].status ?? ""] ?? "#FCE9AE" }]}>
+                <Text style={styles.badgeText}>
                   {myCounsellorRequests[0].status === 'pending' ? 'Pending Review' : myCounsellorRequests[0].status}
                 </Text>
               </View>
             </View>
 
             {myCounsellorRequests[0].thought_original && (
-              <Text style={{ fontSize: 14, color: colors.text, marginBottom: 6 }}>
-                "{myCounsellorRequests[0].thought_original}"
-              </Text>
+              <Text style={styles.body} numberOfLines={3}>"{myCounsellorRequests[0].thought_original}"</Text>
             )}
 
             {myCounsellorRequests[0].notes && (
-              <View style={{ backgroundColor: colors.background, padding: 8, borderRadius: 8, marginTop: 4, marginBottom: 6 }}>
-                <Text style={{ fontSize: 12, color: colors.textSecondary }}>
-                  <Text style={{ fontWeight: '600' }}>Counselor Note: </Text>{myCounsellorRequests[0].notes}
-                </Text>
+              <View style={styles.note}>
+                <Text style={styles.muted}>Counsellor note: {myCounsellorRequests[0].notes}</Text>
               </View>
             )}
 
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-              <Text style={{ fontSize: 12, color: colors.textMuted }}>
-                Requested {new Date(myCounsellorRequests[0].timestamp).toLocaleDateString()}
-              </Text>
+            <View style={styles.panelFoot}>
+              <Text style={styles.muted}>Requested {new Date(myCounsellorRequests[0].timestamp).toLocaleDateString()}</Text>
               {(!myCounsellorRequests[0].status || myCounsellorRequests[0].status === 'completed' || myCounsellorRequests[0].status === 'dismissed' || myCounsellorRequests[0].status === 'cancelled') && (
-                <TouchableOpacity onPress={() => setShowCounsellorReqModal(true)}>
-                  <Text style={{ fontSize: 13, color: colors.primary, fontWeight: '600' }}>New Request</Text>
+                <TouchableOpacity onPress={() => setShowCounsellorReqModal(true)} style={styles.smallPill} accessibilityRole="button">
+                  <Text style={styles.pillText}>New request</Text>
                 </TouchableOpacity>
               )}
             </View>
           </View>
         ) : (
-          <TouchableOpacity
-            onPress={() => setShowCounsellorReqModal(true)}
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: 16,
-              padding: 14,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              borderWidth: 1,
-              borderColor: (colors.border as string) || '#e5e7eb',
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Ionicons name="chatbubbles-outline" size={20} color={colors.primary} />
-              <View>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>Need Counselor Guidance?</Text>
-                <Text style={{ fontSize: 12, color: colors.textMuted }}>Request confidential support from institutional counselors</Text>
-              </View>
+          <TouchableOpacity onPress={() => setShowCounsellorReqModal(true)} style={[styles.panel, styles.askCard]} accessibilityRole="button">
+            <View style={[styles.iconDot, { backgroundColor: "#FFFFFF" }]}>
+              <Ionicons name="chatbubbles" size={16} color={INK} />
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            <Text style={[styles.panelTitle, styles.grow]}>Ask for counsellor support</Text>
+            <Ionicons name="chevron-forward" size={18} color={INK} />
           </TouchableOpacity>
         )}
-      </View>
 
-      {/* CARE FOLLOW-UPS SECTION */}
-      {myFollowUps && myFollowUps.length > 0 && (
-        <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
-          <View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: (colors.border as string) || '#e5e7eb' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="checkbox-outline" size={18} color={colors.primary} />
-                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>Care Follow-ups</Text>
+        {/* CARE FOLLOW-UPS SECTION */}
+        {myFollowUps && myFollowUps.length > 0 && (
+          <View style={styles.panel}>
+            <View style={styles.panelHead}>
+              <View style={[styles.iconDot, { backgroundColor: "#D9EFCB" }]}>
+                <Ionicons name="checkbox" size={16} color={INK} />
               </View>
-              <Text style={{ fontSize: 12, color: colors.textMuted }}>
-                {myFollowUps.filter((f: any) => !f.completed).length} pending
-              </Text>
+              <Text style={[styles.panelTitle, styles.grow]}>Care follow-ups</Text>
+              <Text style={styles.muted}>{myFollowUps.filter((f: any) => !f.completed).length} pending</Text>
             </View>
 
             {myFollowUps.slice(0, 3).map((fu: any) => (
-              <View
-                key={fu._id}
-                style={{
-                  paddingVertical: 10,
-                  borderTopWidth: 1,
-                  borderTopColor: (colors.border as string) || '#f3f4f6',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text, textTransform: 'capitalize' }}>
-                    {fu.type.replace(/_/g, ' ')}
-                  </Text>
-                  <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>
-                    Due: {new Date(fu.dueDate).toLocaleDateString()}
-                  </Text>
+              <View key={fu._id} style={styles.followRow}>
+                <View style={styles.grow}>
+                  <Text style={styles.followTitle}>{fu.type.replace(/_/g, ' ')}</Text>
+                  <Text style={styles.muted}>Due {new Date(fu.dueDate).toLocaleDateString()}</Text>
                 </View>
 
                 {fu.completed || fu.status === 'completed' ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#dcfce7', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-                    <Ionicons name="checkmark-circle" size={14} color="#15803d" />
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: '#15803d' }}>Completed</Text>
+                  <View style={[styles.badge, { backgroundColor: "#D9EFCB" }]}>
+                    <Text style={styles.badgeText}>Completed</Text>
                   </View>
                 ) : !fu.selfInitiated ? (
                   // Clinical follow-ups are closed by the counsellor, not the student.
-                  <View style={{ backgroundColor: '#eef2ff', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.primary }}>Awaiting counsellor</Text>
+                  <View style={[styles.badge, { backgroundColor: "#F3EFE9" }]}>
+                    <Text style={styles.badgeText}>Awaiting counsellor</Text>
                   </View>
                 ) : (
-                  <TouchableOpacity
-                    onPress={() => handleStudentCompleteFollowUp(fu._id)}
-                    disabled={completingFollowUpId === fu._id}
-                    style={{
-                      backgroundColor: colors.primary,
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 8,
-                    }}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: '#fff' }}>
-                      {completingFollowUpId === fu._id ? "..." : "Complete"}
-                    </Text>
+                  <TouchableOpacity onPress={() => handleStudentCompleteFollowUp(fu._id)} disabled={completingFollowUpId === fu._id} style={styles.smallPill} accessibilityRole="button">
+                    <Text style={styles.pillText}>{completingFollowUpId === fu._id ? "..." : "Complete"}</Text>
                   </TouchableOpacity>
                 )}
               </View>
             ))}
           </View>
-        </View>
-      )}
+        )}
 
-      {/* TABS */}
-      <View style={styles.tabsContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
+        {/* TABS */}
+        <ScrollView bounces={false} overScrollMode="never" horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsContent}>
           {(["pending", "waiting", "accepted", "rejected", "completed", "cancelled"] as TabStatus[]).map(tab => (
-            <TouchableOpacity 
-              key={tab} 
+            <TouchableOpacity
+              key={tab}
               onPress={() => setActiveTab(tab)}
-              style={[styles.tabBtn, activeTab === tab ? { backgroundColor: colors.primary } : { backgroundColor: colors.surface }]}
+              style={[styles.tabBtn, activeTab === tab && styles.tabOn]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === tab }}
             >
-              <Text style={{ color: activeTab === tab ? '#fff' : colors.text, fontWeight: '600' }}>{TAB_LABELS[tab]}</Text>
+              <Text style={[styles.tabText, activeTab === tab && styles.tabTextOn]}>{TAB_LABELS[tab]}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
-      </View>
 
-      {/* LIST */}
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+        {/* LIST */}
         {queryStatus === "LoadingFirstPage" ? (
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={INK} />
         ) : filtered.length === 0 ? (
-          <Text style={{ textAlign: 'center', color: colors.textMuted, marginTop: 40 }}>No {TAB_LABELS[activeTab].toLowerCase()} appointments.</Text>
+          <View style={styles.empty}>
+            <EmotyAvatar state="calm" size="md" />
+            <Text style={styles.emptyText}>No {TAB_LABELS[activeTab].toLowerCase()} appointments.</Text>
+          </View>
         ) : (
           <>
-            {filtered.map((appt: any) => {
-              return (
-                <AppointmentCard key={appt._id} appt={appt} colors={colors} styles={styles} handleDelete={handleDelete} setSelectedAppt={setSelectedAppt} setShowDetail={setShowDetail} />
-              )
-            })}
+            {filtered.map((appt: any) => (
+              <AppointmentCard key={appt._id} appt={appt} colors={colors} styles={styles} handleDelete={handleDelete} setSelectedAppt={setSelectedAppt} setShowDetail={setShowDetail} />
+            ))}
             {queryStatus === "CanLoadMore" && (
-              <TouchableOpacity onPress={() => loadMore(20)} style={{ padding: 10 }}>
-                <Text style={{ textAlign: 'center', color: colors.primary, fontWeight: '600' }}>Load More</Text>
+              <TouchableOpacity onPress={() => loadMore(20)} style={styles.loadMore}>
+                <Text style={styles.panelTitle}>Load more</Text>
               </TouchableOpacity>
             )}
           </>
         )}
       </ScrollView>
+      {bars.shade("#E3F0F6", "#FDFBF6")}
 
       {/* 1. CREATE MODAL */}
-      <Modal visible={showCreate} animationType="slide" transparent>
+      <PopupModal visible={showCreate} onRequestClose={() => setShowCreate(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card, maxHeight: '90%' }]}>
+          <Sheet style={styles.modalContent}>
             {renderCloseButton(() => setShowCreate(false))}
             <Text style={[styles.modalTitle, { color: colors.text }]}>New Appointment</Text>
             <View style={{ backgroundColor: colors.background, padding: 12, borderRadius: 10, marginBottom: 12, flexDirection: 'row', gap: 8 }}>
@@ -697,18 +516,18 @@ export default function AppointmentsScreen() {
               </Text>
             </View>
             
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
-              <TextInput placeholder="Title (e.g. Follow up)" value={title} onChangeText={setTitle} style={[styles.input, { backgroundColor: colors.background, color: colors.text, marginBottom: 0 }]} placeholderTextColor={colors.textMuted} />
+            <SheetScroll bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
+              <TextInput placeholder="Title (e.g. Follow up)" value={title} onChangeText={setTitle} style={[styles.input, { marginBottom: 0 }]} placeholderTextColor="#8A817A" />
               
               <View>
-                <Text style={{ color: colors.text, marginBottom: 8, fontWeight: '600' }}>Select Date:</Text>
+                <Text style={styles.fieldLabel}>Date</Text>
                 <Calendar
                   onDayPress={(day: any) => setSelectedDate(day.dateString)}
                   markedDates={{
                     [selectedDate]: { selected: true, selectedColor: colors.primary }
                   }}
                   theme={{
-                    calendarBackground: colors.background,
+                    calendarBackground: '#FFFFFF',
                     textSectionTitleColor: colors.textMuted,
                     dayTextColor: colors.text,
                     todayTextColor: colors.primary,
@@ -716,25 +535,25 @@ export default function AppointmentsScreen() {
                     monthTextColor: colors.text,
                     arrowColor: colors.primary,
                   }}
-                  style={{ borderRadius: 10, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)', marginBottom: 16 }}
+                  style={styles.calendar}
                 />
 
-                <Text style={{ color: colors.text, marginBottom: 8, fontWeight: '600' }}>Select Time:</Text>
-                <TimeScroller selectedTime={selectedTime} onTimeChange={setSelectedTime} colors={colors} />
+                <Text style={styles.fieldLabel}>Time</Text>
+                <TimeScroller selectedTime={selectedTime} onTimeChange={setSelectedTime} />
               </View>
 
-              <TextInput placeholder="Reason for visit" value={reason} onChangeText={setReason} multiline style={[styles.input, { height: 80, backgroundColor: colors.background, color: colors.text, marginBottom: 0 }]} placeholderTextColor={colors.textMuted} />
+              <TextInput placeholder="Reason for visit" value={reason} onChangeText={setReason} multiline style={[styles.input, { height: 80, marginBottom: 0 }]} placeholderTextColor="#8A817A" />
               
-              <TouchableOpacity onPress={handleCreate} style={[styles.btn, { backgroundColor: colors.primary, marginTop: 10 }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Submit Request</Text></TouchableOpacity>
-            </ScrollView>
-          </View>
+              <TouchableOpacity onPress={handleCreate} style={[styles.btn, styles.btnMain]}><Text style={styles.pillText}>Submit Request</Text></TouchableOpacity>
+            </SheetScroll>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* 2. VIEW DETAIL MODAL */}
-      <Modal visible={showDetail} animationType="fade" transparent>
+      <PopupModal visible={showDetail} onRequestClose={() => setShowDetail(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+          <Sheet style={styles.modalContent}>
             {renderCloseButton(() => setShowDetail(false))}
             
             {selectedAppt && (
@@ -753,9 +572,9 @@ export default function AppointmentsScreen() {
                 {/* Handshake Logic */}
                 {selectedAppt.status === 'pending' && selectedAppt.createdBy === 'admin' && (
                   <View style={{ gap: 10 }}>
-                    <TouchableOpacity onPress={handleAccept} style={[styles.btn, { backgroundColor: colors.success || '#10b981' }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Accept Appointment</Text></TouchableOpacity>
-                    <TouchableOpacity onPress={() => { setShowDetail(false); setRescheduleDate(selectedAppt.date); setShowReschedule(true); }} style={[styles.btn, { backgroundColor: colors.surface }]}><Text style={{ color: colors.text, fontWeight: '600' }}>Request Reschedule</Text></TouchableOpacity>
-                    <TouchableOpacity onPress={() => { setShowDetail(false); setShowReject(true); }} style={[styles.btn, { backgroundColor: colors.error || '#ef4444' }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Reject</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={handleAccept} style={[styles.btn, styles.btnMain]}><Text style={styles.pillText}>Accept Appointment</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setShowDetail(false); setRescheduleDate(selectedAppt.date); setShowReschedule(true); }} style={[styles.btn, styles.btnOutline]}><Text style={styles.tabText}>Request Reschedule</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setShowDetail(false); setShowReject(true); }} style={[styles.btn, styles.btnDanger]}><Text style={styles.dangerText}>Reject</Text></TouchableOpacity>
                   </View>
                 )}
                 
@@ -767,8 +586,8 @@ export default function AppointmentsScreen() {
                 {selectedAppt.status === 'waiting' && selectedAppt.rescheduledBy === 'admin' && (
                   <View style={{ gap: 10 }}>
                      <Text style={{ color: colors.text, textAlign: 'center', marginBottom: 8 }}>Your counsellor suggested a new time: {selectedAppt.rescheduleDate} at {selectedAppt.rescheduleTime}</Text>
-                     <TouchableOpacity onPress={handleAccept} style={[styles.btn, { backgroundColor: colors.success || '#10b981' }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Accept New Time</Text></TouchableOpacity>
-                     <TouchableOpacity onPress={() => { setShowDetail(false); setShowReject(true); }} style={[styles.btn, { backgroundColor: colors.error || '#ef4444' }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Reject</Text></TouchableOpacity>
+                     <TouchableOpacity onPress={handleAccept} style={[styles.btn, styles.btnMain]}><Text style={styles.pillText}>Accept New Time</Text></TouchableOpacity>
+                     <TouchableOpacity onPress={() => { setShowDetail(false); setShowReject(true); }} style={[styles.btn, styles.btnDanger]}><Text style={styles.dangerText}>Reject</Text></TouchableOpacity>
                   </View>
                 )}
                 {selectedAppt.status === 'waiting' && selectedAppt.rescheduledBy === 'user' && (
@@ -777,13 +596,13 @@ export default function AppointmentsScreen() {
 
                 {(selectedAppt.status === 'accepted' || selectedAppt.status === 'scheduled') && (
                   <View style={{ gap: 10 }}>
-                    <TouchableOpacity onPress={() => { setShowDetail(false); setRescheduleDate(selectedAppt.date); setShowReschedule(true); }} style={[styles.btn, { backgroundColor: colors.surface }]}><Text style={{ color: colors.text, fontWeight: '600' }}>Ask for a different time</Text></TouchableOpacity>
-                    <TouchableOpacity onPress={() => handleCancelConfirmed(selectedAppt._id)} style={[styles.btn, { backgroundColor: colors.surface }]}><Text style={{ color: colors.error || '#ef4444', fontWeight: '600' }}>Cancel appointment</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setShowDetail(false); setRescheduleDate(selectedAppt.date); setShowReschedule(true); }} style={[styles.btn, styles.btnOutline]}><Text style={styles.tabText}>Ask for a different time</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => handleCancelConfirmed(selectedAppt._id)} style={[styles.btn, styles.btnOutline]}><Text style={styles.dangerText}>Cancel appointment</Text></TouchableOpacity>
                   </View>
                 )}
 
                 {selectedAppt.status === 'completed' && !selectedAppt.rating && (
-                  <TouchableOpacity onPress={() => { setShowDetail(false); setShowComplete(true); }} style={[styles.btn, { backgroundColor: colors.primary }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Rate Session</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => { setShowDetail(false); setShowComplete(true); }} style={[styles.btn, styles.btnMain]}><Text style={styles.pillText}>Rate Session</Text></TouchableOpacity>
                 )}
 
                 {selectedAppt.status === 'rejected' && (
@@ -794,34 +613,34 @@ export default function AppointmentsScreen() {
                 )}
               </>
             )}
-          </View>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* 3. REJECT MODAL */}
-      <Modal visible={showReject} animationType="fade" transparent>
+      <PopupModal visible={showReject} onRequestClose={() => setShowReject(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+          <Sheet style={styles.modalContent}>
             {renderCloseButton(() => setShowReject(false))}
-            <Text style={[styles.modalTitle, { color: colors.error || '#ef4444' }]}>Reject Appointment</Text>
-            <Text style={{ color: colors.textSecondary, marginBottom: 12 }}>Please provide a reason for rejecting this appointment. This is mandatory.</Text>
-            <TextInput placeholder="Reason for rejection" value={rejectionReason} onChangeText={setRejectionReason} multiline style={[styles.input, { height: 80, backgroundColor: colors.background, color: colors.text }]} placeholderTextColor={colors.textMuted} />
-            <TouchableOpacity onPress={handleReject} style={[styles.btn, { backgroundColor: colors.error || '#ef4444', marginTop: 10 }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Confirm Reject</Text></TouchableOpacity>
-          </View>
+            <Text style={[styles.modalTitle, { color: '#B4432F' }]}>Reject Appointment</Text>
+            <Text style={{ color: colors.textSecondary, marginBottom: 12 }}>Tell your counsellor why. This is required.</Text>
+            <TextInput placeholder="Reason for rejection" value={rejectionReason} onChangeText={setRejectionReason} multiline style={[styles.input, { height: 80 }]} placeholderTextColor="#8A817A" />
+            <TouchableOpacity onPress={handleReject} style={[styles.btn, styles.btnDanger]}><Text style={styles.dangerText}>Confirm Reject</Text></TouchableOpacity>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* 4. RESCHEDULE MODAL */}
-      <Modal visible={showReschedule} animationType="fade" transparent>
+      <PopupModal visible={showReschedule} onRequestClose={() => setShowReschedule(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card, maxHeight: '90%' }]}>
+          <Sheet style={styles.modalContent}>
             {renderCloseButton(() => setShowReschedule(false))}
             <Text style={[styles.modalTitle, { color: colors.text }]}>Reschedule</Text>
             <Text style={{ color: colors.textSecondary, marginBottom: 12 }}>Reschedules must be requested for the same day ({selectedAppt?.date}).</Text>
             
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
+            <SheetScroll bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
               <View>
-                <Text style={{ color: colors.text, marginBottom: 8, fontWeight: '600' }}>Select New Date:</Text>
+                <Text style={styles.fieldLabel}>New date</Text>
                 <Calendar
                   current={selectedAppt?.date}
                   minDate={selectedAppt?.date}
@@ -832,7 +651,7 @@ export default function AppointmentsScreen() {
                     [rescheduleDate]: { selected: true, selectedColor: colors.primary }
                   }}
                   theme={{
-                    calendarBackground: colors.background,
+                    calendarBackground: '#FFFFFF',
                     textSectionTitleColor: colors.textMuted,
                     dayTextColor: colors.text,
                     todayTextColor: colors.primary,
@@ -840,61 +659,61 @@ export default function AppointmentsScreen() {
                     monthTextColor: colors.text,
                     arrowColor: colors.primary,
                   }}
-                  style={{ borderRadius: 10, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)', marginBottom: 16 }}
+                  style={styles.calendar}
                 />
 
-                <Text style={{ color: colors.text, marginBottom: 8, fontWeight: '600' }}>Select New Time:</Text>
-                <TimeScroller selectedTime={rescheduleTime} onTimeChange={setRescheduleTime} colors={colors} />
+                <Text style={styles.fieldLabel}>New time</Text>
+                <TimeScroller selectedTime={rescheduleTime} onTimeChange={setRescheduleTime} />
               </View>
 
-              <TouchableOpacity onPress={handleReschedule} style={[styles.btn, { backgroundColor: colors.primary, marginTop: 10 }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Submit New Time</Text></TouchableOpacity>
-            </ScrollView>
-          </View>
+              <TouchableOpacity onPress={handleReschedule} style={[styles.btn, styles.btnMain]}><Text style={styles.pillText}>Submit New Time</Text></TouchableOpacity>
+            </SheetScroll>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* 5. COMPLETE MODAL */}
-      <Modal visible={showComplete} animationType="fade" transparent>
+      <PopupModal visible={showComplete} onRequestClose={() => setShowComplete(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+          <Sheet style={styles.modalContent}>
             {renderCloseButton(() => setShowComplete(false))}
             <Text style={[styles.modalTitle, { color: colors.text }]}>Share feedback</Text>
             
-            <Text style={{ color: colors.text, marginBottom: 8, fontWeight: '600' }}>Rate your session</Text>
+            <Text style={styles.fieldLabel}>Rate your session</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 20, justifyContent: 'center' }}>
               {[1, 2, 3, 4, 5].map((star) => (
                 <TouchableOpacity key={star} onPress={() => setRating(star.toString())}>
                   <Ionicons 
                     name={parseInt(rating) >= star ? "star" : "star-outline"} 
                     size={40} 
-                    color="#F59E0B" 
+                    color="#F5B700" 
                   />
                 </TouchableOpacity>
               ))}
             </View>
             
-            <Text style={{ color: colors.text, marginBottom: 8, fontWeight: '600' }}>Feedback</Text>
-            <TextInput placeholder="How did the session go?" value={feedback} onChangeText={setFeedback} multiline style={[styles.input, { height: 80, backgroundColor: colors.background, color: colors.text }]} placeholderTextColor={colors.textMuted} />
+            <Text style={styles.fieldLabel}>Feedback</Text>
+            <TextInput placeholder="How did the session go?" value={feedback} onChangeText={setFeedback} multiline style={[styles.input, { height: 80 }]} placeholderTextColor="#8A817A" />
             
-            <TouchableOpacity onPress={handleComplete} style={[styles.btn, { backgroundColor: colors.success || '#10b981', marginTop: 10 }]}><Text style={{ color: '#fff', fontWeight: '600' }}>Save</Text></TouchableOpacity>
-          </View>
+            <TouchableOpacity onPress={handleComplete} style={[styles.btn, styles.btnMain]}><Text style={styles.pillText}>Save</Text></TouchableOpacity>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* COUNSELOR REQUEST MODAL */}
-      <Modal visible={showCounsellorReqModal} transparent animationType="slide">
+      <PopupModal visible={showCounsellorReqModal} onRequestClose={() => setShowCounsellorReqModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+          <Sheet style={styles.modalContent}>
             {renderCloseButton(() => setShowCounsellorReqModal(false))}
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Request Counselor Support</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>Counsellor support</Text>
             <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 16 }}>
-              Share what you'd like guidance with. A campus counselor will review and reach out.
+              A campus counsellor will read this and reach out.
             </Text>
 
             <TextInput
-              style={[styles.input, { backgroundColor: colors.background, color: colors.text, minHeight: 90, textAlignVertical: 'top' }]}
-              placeholder="What's on your mind? (e.g. academic stress, anxiety, personal issues)"
-              placeholderTextColor={colors.textMuted}
+              style={[styles.input, { minHeight: 90, textAlignVertical: 'top' }]}
+              placeholder="What's on your mind?"
+              placeholderTextColor="#8A817A"
               value={reqThought}
               onChangeText={setReqThought}
               multiline
@@ -904,17 +723,17 @@ export default function AppointmentsScreen() {
             <TouchableOpacity
               onPress={handleRequestCounselor}
               disabled={submittingReq}
-              style={[styles.btn, { backgroundColor: colors.primary, marginTop: 8 }]}
+              style={[styles.btn, styles.btnMain]}
             >
               {submittingReq ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Text style={{ color: '#fff', fontWeight: 'bold' }}>Submit Request</Text>
+                <Text style={styles.pillText}>Submit Request</Text>
               )}
             </TouchableOpacity>
-          </View>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
     </View>
   );
@@ -962,67 +781,55 @@ function AppointmentCard({ appt, colors, styles, handleDelete, setSelectedAppt, 
     return () => clearInterval(interval);
   }, [appt.date, appt.time, appt.status]);
 
+  const day = new Date(`${appt.date}T12:00:00`);
+  const dated = !isNaN(day.getTime());
+  const open = appt.status === 'pending' || appt.status === 'waiting';
+
   return (
-    <TouchableOpacity 
+    <TouchableOpacity
       onPress={() => { setSelectedAppt(appt); setShowDetail(true); }}
-      style={[styles.card, { backgroundColor: colors.surface, position: 'relative' }]}
+      style={styles.card}
+      accessibilityRole="button"
     >
-      {(appt.status === 'pending' || appt.status === 'waiting') && (
-        <TouchableOpacity 
-          onPress={() => handleDelete(appt._id)}
-          accessibilityRole="button"
-          accessibilityLabel="Withdraw request"
-          style={{ position: 'absolute', top: 12, right: 12, zIndex: 10, padding: 4 }}
-        >
-          <Ionicons name="close-circle-outline" size={20} color={colors.error || '#ef4444'} />
-        </TouchableOpacity>
-      )}
-
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingRight: (appt.status === 'pending' || appt.status === 'waiting') ? 30 : 0 }}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>{appt.title}</Text>
-        <Text style={{ color: colors.textMuted, fontSize: 12 }}>{appt.date}</Text>
-      </View>
-      
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 6 }}>
-        <Ionicons name="time-outline" size={16} color={colors.primary} />
-        <Text style={{ color: colors.textSecondary }}>{appt.time}</Text>
-      </View>
-
-      {appt.counsellorRequestId && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
-          <Ionicons name="link-outline" size={14} color={colors.primary} />
-          <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600' }}>Linked to Counselor Request</Text>
+      <View style={styles.cardTop}>
+        <View style={styles.dateBlock}>
+          <Text style={styles.dateDay}>{dated ? day.getDate() : "-"}</Text>
+          <Text style={styles.dateMonth}>{dated ? day.toLocaleDateString(undefined, { month: "short" }) : appt.date}</Text>
         </View>
-      )}
-      
-      {appt.status === 'accepted' && timeLeftStr && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 6 }}>
-          <Ionicons name="timer-outline" size={16} color={colors.primary} />
-          <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{timeLeftStr}</Text>
+        <View style={styles.grow}>
+          <Text style={styles.cardTitle} numberOfLines={2}>{appt.title}</Text>
+          <Text style={styles.muted}>{appt.time}</Text>
+          {appt.counsellorRequestId && <Text style={styles.muted}>Linked to your counsellor request</Text>}
+          {appt.status === 'accepted' && timeLeftStr ? <Text style={styles.countdown}>{timeLeftStr}</Text> : null}
         </View>
-      )}
+        {open && (
+          <TouchableOpacity onPress={() => handleDelete(appt._id)} accessibilityRole="button" accessibilityLabel="Withdraw request" hitSlop={10}>
+            <Ionicons name="close-circle-outline" size={22} color="#B4432F" />
+          </TouchableOpacity>
+        )}
+      </View>
 
       {appt.status === 'rejected' && appt.rejectionReason && (
-        <View style={{ backgroundColor: (colors.error || '#ef4444') + '15', padding: 8, borderRadius: 6, marginTop: 10 }}>
-          <Text style={{ color: colors.error || '#ef4444', fontSize: 13 }}><Text style={{ fontWeight: 'bold' }}>Reason:</Text> {appt.rejectionReason}</Text>
+        <View style={styles.note}>
+          <Text style={styles.muted}>Reason: {appt.rejectionReason}</Text>
         </View>
       )}
 
       {appt.status === 'completed' && appt.rating && (
-        <View style={{ backgroundColor: colors.background, padding: 8, borderRadius: 6, marginTop: 10 }}>
-            <View style={{ flexDirection: 'row', gap: 2, marginBottom: 4 }}>
-              {[1,2,3,4,5].map(s => (
-                <Ionicons key={s} name={appt.rating >= s ? "star" : "star-outline"} size={14} color="#F59E0B" />
-              ))}
-            </View>
-            {appt.feedback && <Text style={{ color: colors.textSecondary, fontSize: 13, fontStyle: 'italic' }}>"{appt.feedback}"</Text>}
+        <View style={styles.note}>
+          <View style={styles.stars}>
+            {[1,2,3,4,5].map(star => (
+              <Ionicons key={star} name={appt.rating >= star ? "star" : "star-outline"} size={14} color="#F5B700" />
+            ))}
+          </View>
+          {appt.feedback && <Text style={styles.muted}>"{appt.feedback}"</Text>}
         </View>
       )}
 
       {appt.status === 'waiting' && (
-          <Text style={{ color: colors.warning, fontSize: 12, marginTop: 8, fontStyle: 'italic' }}>
-            Rescheduled to {appt.rescheduleDate} at {appt.rescheduleTime}
-          </Text>
+        <View style={[styles.note, { backgroundColor: "#FBF0D6" }]}>
+          <Text style={styles.muted}>New time: {appt.rescheduleDate} at {appt.rescheduleTime}</Text>
+        </View>
       )}
     </TouchableOpacity>
   )
@@ -1030,16 +837,64 @@ function AppointmentCard({ appt, colors, styles, handleDelete, setSelectedAppt, 
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  title: { fontSize: 28, fontWeight: 'bold' },
-  createBtn: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
-  tabsContainer: { paddingVertical: 10 },
-  tabBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
-  card: { padding: 16, borderRadius: 16, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
-  cardTitle: { fontSize: 16, fontWeight: 'bold' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalContent: { width: '100%', borderRadius: 20, padding: 24, paddingTop: 32, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 5, position: 'relative' },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 16 },
-  input: { padding: 12, borderRadius: 10, marginBottom: 12 },
-  btn: { padding: 14, borderRadius: 12, alignItems: 'center' },
-  closeButton: { position: 'absolute', top: 16, right: 16, zIndex: 10, padding: 4 }
+  page: { paddingHorizontal: 20, paddingBottom: 40, gap: 12 },
+  header: { marginHorizontal: -20, paddingHorizontal: 20, paddingTop: 52, paddingBottom: 24, backgroundColor: "#E3F0F6", borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: "hidden" },
+  blob: { position: "absolute", borderRadius: 999 },
+  blobTop: { width: 180, height: 180, top: -80, right: -50, backgroundColor: "#CFE5F0" },
+  blobLow: { width: 120, height: 120, bottom: -70, left: -30, backgroundColor: "#EFF7FA" },
+  circle: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16 },
+  title: { fontFamily: Theme.fontFamily.bold, fontSize: 28, color: INK },
+  createBtn: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingLeft: 14, paddingRight: 18, borderRadius: 22, backgroundColor: INK },
+  pillText: { fontFamily: Theme.fontFamily.bold, fontSize: 13, color: "#FFFFFF" },
+  smallPill: { minHeight: 36, justifyContent: "center", paddingHorizontal: 14, borderRadius: 18, backgroundColor: INK },
+  panel: { padding: 16, borderRadius: 24, borderWidth: 1, borderColor: "#ECE7DD", backgroundColor: "#FFFFFF", gap: 10 },
+  askCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#ECEAF8", borderColor: "#D9D4F3" },
+  panelHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  panelFoot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  panelTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 15, color: INK },
+  iconDot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  grow: { flex: 1, minWidth: 0 },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  badgeText: { fontFamily: Theme.fontFamily.bold, fontSize: 11, color: INK, textTransform: "capitalize" },
+  body: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: INK },
+  muted: { fontFamily: Theme.fontFamily.medium, fontSize: 12, color: "#6B655F" },
+  note: { padding: 10, borderRadius: 14, backgroundColor: "#F3EFE9" },
+  followRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  followTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 14, color: INK, textTransform: "capitalize" },
+  tabs: { marginHorizontal: -20, flexGrow: 0 },
+  tabsContent: { paddingHorizontal: 20, gap: 8 },
+  tabBtn: { minHeight: 40, justifyContent: "center", paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: "#E6E0D5", backgroundColor: "#FFFFFF" },
+  tabOn: { backgroundColor: INK, borderColor: INK },
+  tabText: { fontFamily: Theme.fontFamily.bold, fontSize: 13, color: INK },
+  tabTextOn: { color: "#FFFFFF" },
+  empty: { alignItems: "center", gap: 10, paddingVertical: 32, borderRadius: 24, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#D8D0C4" },
+  emptyText: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: "#6B655F" },
+  loadMore: { alignItems: "center", padding: 12 },
+  card: { padding: 14, borderRadius: 24, borderWidth: 1, borderColor: "#ECE7DD", backgroundColor: "#FFFFFF", gap: 10 },
+  cardTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  dateBlock: { width: 54, height: 58, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "#FDE1D2" },
+  dateDay: { fontFamily: Theme.fontFamily.bold, fontSize: 20, color: INK },
+  dateMonth: { fontFamily: Theme.fontFamily.medium, fontSize: 11, color: INK },
+  cardTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 15, color: INK },
+  countdown: { fontFamily: Theme.fontFamily.bold, fontSize: 12, color: INK, fontVariant: ["tabular-nums"] },
+  stars: { flexDirection: "row", gap: 2, marginBottom: 4 },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
+  modalContent: { width: '100%', maxHeight: '90%', backgroundColor: '#FDFBF6', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingTop: 24, paddingBottom: 8 + (initialWindowMetrics?.insets.bottom ?? 0) },
+  modalTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 20, color: INK, marginBottom: 16, marginRight: 40 },
+  input: { padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#E6E0D5', backgroundColor: '#FFFFFF', marginBottom: 12, fontFamily: Theme.fontFamily.medium, fontSize: 14, color: INK, textAlignVertical: 'top' },
+  btn: { minHeight: 48, justifyContent: 'center', borderRadius: 24, paddingHorizontal: 16, alignItems: 'center' },
+  btnMain: { backgroundColor: INK },
+  btnOutline: { borderWidth: 1.5, borderColor: INK, backgroundColor: '#FFFFFF' },
+  btnDanger: { borderWidth: 1.5, borderColor: '#B4432F', backgroundColor: '#FFFFFF' },
+  dangerText: { fontFamily: Theme.fontFamily.bold, fontSize: 13, color: '#B4432F' },
+  closeButton: { position: 'absolute', top: 18, right: 16, zIndex: 10, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3EFE9' },
+  fieldLabel: { fontFamily: Theme.fontFamily.bold, fontSize: 14, color: INK, marginBottom: 8 },
+  calendar: { borderRadius: 20, borderWidth: 1, borderColor: '#ECE7DD', paddingBottom: 8, marginBottom: 16 },
+  timeBox: { padding: 14, borderRadius: 20, backgroundColor: '#ECEAF8', gap: 8 },
+  timeValue: { fontFamily: Theme.fontFamily.bold, fontSize: 26, color: INK, textAlign: 'center' },
+  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
+  chip: { minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#FFFFFF' },
+  chipHalf: { width: '48.5%' },
+  chipSixth: { width: '15%' },
 });

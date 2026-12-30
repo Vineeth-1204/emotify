@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  Modal,
   TextInput,
   ScrollView,
 } from 'react-native';
@@ -24,6 +23,8 @@ import {
   formatPreferenceCategory,
   formatPreferenceValue,
 } from '@/common/emotyPreferencesConfig';
+import { initialWindowMetrics } from "react-native-safe-area-context";
+import { PopupModal, Sheet, SheetScroll } from "@/components/ui/PopupModal";
 
 interface EmotyPreferencesSectionProps {
   isReady: boolean;
@@ -162,29 +163,11 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Emoty Preferences</Text>
-          <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-            These preferences help Emoty personalize your conversations and suggestions. They are
-            separate from your mental-health assessments and counselor information.
-          </Text>
         </View>
       </View>
 
       {/* Main Card */}
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border || '#E2E8F0' }]}>
-        {/* Reassuring Clinical Isolation Notice */}
-        <View
-          style={[
-            styles.isolationBanner,
-            { backgroundColor: colors.primary + '0C', borderColor: colors.primary + '20' },
-          ]}
-        >
-          <Ionicons name="shield-checkmark" size={16} color={colors.primary} style={{ marginTop: 1 }} />
-          <Text style={[styles.isolationBannerText, { color: colors.textSecondary }]}>
-            Non-sensitive personalization only. Clinical screenings, triage, and counselor records
-            are never stored here.
-          </Text>
-        </View>
-
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border || '#E8E1DD' }]}>
         {/* Loading Indicator */}
         {preferences === undefined ? (
           <View style={styles.loadingContainer}>
@@ -194,12 +177,8 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
         ) : preferences.length === 0 ? (
           /* Empty State */
           <View style={styles.emptyContainer}>
-            <View style={[styles.emptyIconCircle, { backgroundColor: colors.primary + '10' }]}>
-              <Ionicons name="sparkles-outline" size={24} color={colors.primary} />
-            </View>
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>No saved preferences yet</Text>
             <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
-              Customize how Emoty speaks, guides routines, or paces goals by adding your preferences below.
+              Tell Emoty how you like to be supported. Clinical records are never stored here.
             </Text>
           </View>
         ) : (
@@ -215,7 +194,7 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
 
               return (
                 <View key={item._id}>
-                  {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.border || '#F1F5F9' }]} />}
+                  {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.border || '#F1ECE9' }]} />}
                   <View style={styles.preferenceRow}>
                     <View
                       style={[
@@ -270,7 +249,7 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
             accessibilityLabel="Add or adjust Emoty preference"
           >
             <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.addPreferenceBtnText}>Add or Adjust Preference</Text>
+            <Text style={styles.addPreferenceBtnText}>Add preference</Text>
           </TouchableOpacity>
 
           {preferences && preferences.length > 0 && (
@@ -292,10 +271,10 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
       </View>
 
       {/* ADD / EDIT PREFERENCE MODAL */}
-      <Modal
+      <PopupModal
         visible={showAddModal}
-        transparent
-        animationType="slide"
+
+
         onRequestClose={() => setShowAddModal(false)}
       >
         <View style={styles.modalOverlay}>
@@ -305,10 +284,10 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
             onPress={() => setShowAddModal(false)}
           />
 
-          <View style={[styles.modalSheet, { backgroundColor: colors.white }]}>
+          <Sheet style={[styles.modalSheet, { backgroundColor: colors.white }]} handle={false}>
             {/* Sheet Handle */}
             <View style={styles.modalHandleContainer}>
-              <View style={[styles.modalHandle, { backgroundColor: colors.border || '#CBD5E1' }]} />
+              <View style={[styles.modalHandle, { backgroundColor: colors.border || '#D6CFCB' }]} />
             </View>
 
             {/* Modal Title & Close */}
@@ -329,7 +308,7 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
             </View>
 
             {/* Category Filter Chips */}
-            <ScrollView
+            <ScrollView bounces={false} overScrollMode="never"
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.categoryChipsScroll}
@@ -344,7 +323,7 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
                       styles.categoryChip,
                       {
                         backgroundColor: isSelected ? colors.primary + '18' : colors.surface,
-                        borderColor: isSelected ? colors.primary : colors.border || '#E2E8F0',
+                        borderColor: isSelected ? colors.primary : colors.border || '#E8E1DD',
                       },
                     ]}
                     onPress={() => setSelectedCategory(cat)}
@@ -372,7 +351,7 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
             </ScrollView>
 
             {/* Category Options List */}
-            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+            <SheetScroll bounces={false} overScrollMode="never" style={styles.modalBody} showsVerticalScrollIndicator={false}>
               {selectedCategory === 'chosen_name' ? (
                 <View style={styles.chosenNameSection}>
                   <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
@@ -429,7 +408,7 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
                         style={[
                           styles.presetCard,
                           {
-                            borderColor: isCurrent ? colors.primary : colors.border || '#E2E8F0',
+                            borderColor: isCurrent ? colors.primary : colors.border || '#E8E1DD',
                             backgroundColor: isCurrent ? colors.primary + '0C' : colors.surface,
                           },
                         ]}
@@ -474,10 +453,10 @@ export const EmotyPreferencesSection: React.FC<EmotyPreferencesSectionProps> = (
                 </View>
               )}
               <View style={{ height: 30 }} />
-            </ScrollView>
-          </View>
+            </SheetScroll>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
     </View>
   );
 };
@@ -492,7 +471,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 18,
-    letterSpacing: -0.3,
   },
   sectionSubtitle: {
     fontFamily: Theme.fontFamily.regular,
@@ -501,10 +479,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   card: {
-    borderRadius: Theme.borderRadius.lg,
+    borderRadius: 26,
     borderWidth: 1,
     padding: Theme.spacing.md,
-    ...Theme.shadows.tertiary,
   },
   isolationBanner: {
     flexDirection: 'row',
@@ -533,8 +510,7 @@ const styles = StyleSheet.create({
   },
   emptyContainer: {
     alignItems: 'center',
-    paddingVertical: 20,
-    paddingHorizontal: 16,
+    paddingBottom: 10,
   },
   emptyIconCircle: {
     width: 48,
@@ -606,8 +582,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Theme.borderRadius.md,
+    minHeight: 44,
+    borderRadius: 22,
     flex: 1,
   },
   addPreferenceBtnText: {
@@ -633,15 +609,13 @@ const styles = StyleSheet.create({
   // Modal Styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+
     justifyContent: 'flex-end',
   },
   modalSheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '85%',
-    paddingBottom: 24,
-  },
+    maxHeight: '85%', paddingBottom: 8 + (initialWindowMetrics?.insets.bottom ?? 0) },
   modalHandleContainer: {
     alignItems: 'center',
     paddingVertical: 10,

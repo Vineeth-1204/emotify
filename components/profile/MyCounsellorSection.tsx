@@ -92,7 +92,7 @@ function MyCounsellorContent({ isReady }: MyCounsellorSectionProps) {
 
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{t('profile.myCounsellor.title')}</Text>
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('profile.myCounsellor.title')}</Text>
       <View style={[styles.card, { backgroundColor: colors.white }]}>{body}</View>
     </View>
   );
@@ -134,7 +134,7 @@ function MyCounsellorFallback() {
   const { t } = useLanguage();
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{t('profile.myCounsellor.title')}</Text>
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('profile.myCounsellor.title')}</Text>
       <View style={[styles.card, { backgroundColor: colors.white }]}>
         <Notice icon="alert-circle-outline" text={t('profile.myCounsellor.loadError')} color={colors.textSecondary} />
       </View>
@@ -144,8 +144,8 @@ function MyCounsellorFallback() {
 
 const styles = StyleSheet.create({
   section: { marginBottom: Theme.spacing.xl },
-  sectionTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', marginBottom: Theme.spacing.md },
-  card: { borderRadius: Theme.borderRadius.lg, borderWidth: 1, borderColor: 'rgba(0,0,0,0.03)', padding: Theme.spacing.md, ...Theme.shadows.tertiary },
+  sectionTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 18, marginBottom: 10 },
+  card: { borderRadius: 26, borderWidth: 1, borderColor: '#ECE7DD', padding: Theme.spacing.md },
   centerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   muted: { fontFamily: Theme.fontFamily.medium, fontSize: 12, flexShrink: 1 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },

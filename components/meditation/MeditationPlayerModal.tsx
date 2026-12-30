@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   Animated,
   Dimensions,
@@ -18,6 +17,7 @@ import * as Haptics from "expo-haptics";
 import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
 import type { GuidedMeditation } from "@/common/guidedMeditations";
+import { PopupModal } from "@/components/ui/PopupModal";
 
 interface MeditationPlayerModalProps {
   visible: boolean;
@@ -133,10 +133,10 @@ export function MeditationPlayerModal({
   if (!meditation) return null;
 
   return (
-    <Modal
+    <PopupModal
       visible={visible}
-      transparent={true}
-      animationType="fade"
+
+
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
@@ -272,7 +272,7 @@ export function MeditationPlayerModal({
           </View>
         </View>
       </View>
-    </Modal>
+    </PopupModal>
   );
 }
 
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F1ECE9",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   },
   progressTrack: {
     height: 6,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F1ECE9",
     borderRadius: 3,
     overflow: "hidden",
   },
@@ -383,11 +383,11 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   playBtn: {
     width: 64,

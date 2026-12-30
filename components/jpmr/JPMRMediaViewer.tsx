@@ -126,7 +126,7 @@ export const JPMRMediaViewer: React.FC<JPMRMediaViewerProps> = ({
           {/* Loading spinner over illustration while buffering */}
           {videoStatus === "loading" && (
             <View style={styles.loadingOverlay}>
-              <ActivityIndicator size="small" color="#A78BFA" />
+              <ActivityIndicator size="small" color="#9A7A64" />
               <Text style={styles.loadingText}>Buffering demonstration...</Text>
             </View>
           )}
@@ -148,19 +148,21 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
     marginBottom: 16,
+    borderRadius: 32,
+    overflow: "hidden",
   },
   illustration: {
     width: "100%",
   },
   loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(15, 23, 42, 0.6)",
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(16, 33, 31, 0.6)",
     justifyContent: "center",
     alignItems: "center",
     borderRadius: 20,
   },
   loadingText: {
-    color: "#E2E8F0",
+    color: "#E8E1DD",
     fontSize: 12,
     fontWeight: "600",
     marginTop: 6,
@@ -169,15 +171,15 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 10,
     left: 10,
-    backgroundColor: "rgba(15, 23, 42, 0.8)",
+    backgroundColor: "rgba(16, 33, 31, 0.8)",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: "rgba(124, 58, 237, 0.4)",
+    borderColor: "rgba(47, 107, 102, 0.4)",
   },
   videoBadgeText: {
-    color: "#C4B5FD",
+    color: "#CFD9B5",
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 0.5,

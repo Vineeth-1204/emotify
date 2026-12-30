@@ -13,12 +13,15 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Pressable,
+  PressableProps,
   Animated,
   AccessibilityInfo,
   StyleProp,
   ViewStyle,
 } from "react-native";
 import * as Haptics from "expo-haptics";
+import { EmotyAvatar } from "@/components/avatar/EmotyAvatar";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -52,6 +55,21 @@ export interface SensoryGroundingPlayerProps {
   style?: StyleProp<ViewStyle>;
 }
 
+const INK = "#33302D";
+// Soft page colour for each sense, matching the rest of the app
+const TINTS: Record<string, string> = { see: "#E3F0F6", touch: "#D9EFCB", hear: "#FCE9AE", smell: "#FDE1D2", taste: "#ECEAF8" };
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** A button that squashes under the finger and springs back past its size on release. */
+function Bouncy({ style, still, ...props }: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; still?: boolean }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const to = (toValue: number, friction: number) => {
+    if (!still) Animated.spring(scale, { toValue, friction, tension: 220, useNativeDriver: true }).start();
+  };
+  return <AnimatedPressable {...props} onPressIn={() => to(0.86, 7)} onPressOut={() => to(1, 3)} style={[style, { transform: [{ scale }] }]} />;
+}
+
 export function SensoryGroundingPlayer({
   protocol = SENSORY_54321_PROTOCOL,
   mode = "interactive",
@@ -67,6 +85,7 @@ export function SensoryGroundingPlayer({
   style,
 }: SensoryGroundingPlayerProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [noticed, setNoticed] = useState(0); // things ticked off on this step
   const [isCompleted, setIsCompleted] = useState(false);
   const [highestStepReached, setHighestStepReached] = useState(1);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -83,6 +102,14 @@ export function SensoryGroundingPlayer({
       .then((enabled) => setReduceMotion(enabled))
       .catch(() => {});
   }, []);
+
+  // Senses pop in one by one on the finish card
+  const pops = useRef(protocol.steps.map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    if (!isCompleted) return;
+    if (reduceMotion) return pops.forEach((pop) => pop.setValue(1));
+    Animated.stagger(120, pops.map((pop) => Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: true }))).start();
+  }, [isCompleted, reduceMotion, pops]);
 
   const totalSteps = protocol.steps.length;
   const currentStep: GroundingStep = protocol.steps[currentStepIndex] || protocol.steps[0];
@@ -102,7 +129,7 @@ export function SensoryGroundingPlayer({
       if (type === "complete") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       } else {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       }
     } catch (_) {}
   };
@@ -155,6 +182,7 @@ export function SensoryGroundingPlayer({
       }
 
       setCurrentStepIndex(nextIndex);
+      setNoticed(0);
     } else {
       // Reached completion
       handleComplete();
@@ -172,6 +200,7 @@ export function SensoryGroundingPlayer({
         ]).start();
       }
       setCurrentStepIndex(currentStepIndex - 1);
+      setNoticed(0);
     }
   };
 
@@ -211,7 +240,7 @@ export function SensoryGroundingPlayer({
       case "smell":
         return <SmellIcon size={size} color={color ?? "#EC4899"} fillColor={fill ?? "#FDF2F8"} />;
       case "taste":
-        return <TasteIcon size={size} color={color ?? "#8B5CF6"} fillColor={fill ?? "#FAF5FF"} />;
+        return <TasteIcon size={size} color={color ?? "#6B4C38"} fillColor={fill ?? "#FBF9F8"} />;
       default:
         return <SeeIcon size={size} color={color ?? themeColor} />;
     }
@@ -276,55 +305,48 @@ export function SensoryGroundingPlayer({
   // Completion screen
   if (isCompleted) {
     return (
-      <View style={[styles.cardContainer, style]} accessible={true} accessibilityLabel="Grounding Completed">
-        <View style={styles.successIconWrapper}>
-          <Ionicons name="checkmark-circle" size={72} color={themeColor} />
-        </View>
+      <View style={[styles.doneCard, style]} accessibilityLabel="Grounding Completed">
+        <EmotyAvatar state="celebrating" size="lg" />
 
-        <Text style={styles.successTitle} accessibilityRole="header">
-          Grounded & Centered
+        <Text style={styles.doneTitle} accessibilityRole="header">
+          You're grounded
         </Text>
-        <Text style={styles.successMessage}>
-          You have connected with all 5 senses to bring your awareness back to the present moment. Carry this calm with you.
-        </Text>
+        <Text style={styles.stepPrompt}>Carry this calm with you.</Text>
 
-        <View style={styles.summaryBadgeRow}>
-          {protocol.steps.map((step) => (
-            <View key={step.stepNumber} style={[styles.miniSenseBadge, { backgroundColor: step.fillColor, borderColor: step.color + "40" }]}>
-              {renderSenseIcon(step.sense, 18, step.color, step.fillColor)}
-              <Text style={[styles.miniSenseCount, { color: step.color }]}>{step.count}</Text>
-            </View>
+        <View style={styles.senseRow} accessibilityLabel="All five senses noticed">
+          {protocol.steps.map((step, i) => (
+            <Animated.View key={step.stepNumber} style={[styles.senseDot, { backgroundColor: TINTS[step.sense], transform: [{ scale: pops[i] }] }]}>
+              {renderSenseIcon(step.sense, 28, INK, TINTS[step.sense])}
+              <View style={styles.senseTick}>
+                <Ionicons name="checkmark" size={11} color={Colors.white} />
+              </View>
+            </Animated.View>
           ))}
         </View>
 
         <TouchableOpacity
-          style={[styles.primaryActionBtn, { backgroundColor: themeColor, marginTop: 28 }]}
+          style={[styles.nextBtn, styles.doneBtn]}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Finish and Return"
           activeOpacity={0.85}
         >
-          <Text style={styles.primaryActionBtnText}>Return</Text>
-          <Ionicons name="arrow-forward" size={18} color={Colors.white} />
+          <Text style={styles.nextBtnText}>Done</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
   // Active step view
+  const isLast = currentStepIndex === totalSteps - 1;
   return (
-    <View style={[styles.cardContainer, style]} accessible={true} accessibilityLabel={`Grounding Exercise: Step ${currentStep.stepNumber} of ${totalSteps}`}>
-      {/* Top Header */}
-      <View style={styles.playerHeader}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.screenHeaderTitle} accessibilityRole="header">
-            {title ?? protocol.title}
-          </Text>
-          <Text style={styles.screenHeaderSub}>
-            Step {currentStep.stepNumber} of {totalSteps}
-          </Text>
+    <View style={[styles.stage, { backgroundColor: TINTS[currentStep.sense] }, style]} accessibilityLabel={`Grounding Exercise: Step ${currentStep.stepNumber} of ${totalSteps}`}>
+      <View style={styles.topRow}>
+        <View style={styles.progressRow} accessibilityLabel={`Step ${currentStep.stepNumber} of ${totalSteps}`}>
+          {protocol.steps.map((s, idx) => (
+            <View key={s.stepNumber} style={[styles.progressBar, idx <= currentStepIndex && styles.progressOn]} />
+          ))}
         </View>
-
         {onClose && (
           <TouchableOpacity
             style={styles.closeBtn}
@@ -334,292 +356,98 @@ export function SensoryGroundingPlayer({
             accessibilityHint="Exits the current exercise"
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="close" size={22} color={Colors.textSecondary} />
+            <Ionicons name="close" size={20} color={INK} />
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Progress Dots */}
-      <View style={styles.progressDotsContainer} accessible={false}>
-        {protocol.steps.map((s, idx) => {
-          const isCurrent = idx === currentStepIndex;
-          const isPassed = idx < currentStepIndex;
-          return (
-            <View
-              key={s.stepNumber}
-              style={[
-                styles.progressDot,
-                isCurrent && [styles.progressDotActive, { backgroundColor: s.color, width: 24 }],
-                isPassed && [styles.progressDotPassed, { backgroundColor: themeColor }],
-              ]}
-            />
-          );
-        })}
-      </View>
-
-      {/* Main Sensory Step Body */}
       <Animated.View style={[styles.stepContent, { opacity: fadeAnim }]}>
-        <View style={[styles.iconCircleLarge, { backgroundColor: currentStep.fillColor, borderColor: currentStep.color + "40" }]}>
-          {renderSenseIcon(currentStep.sense, 52, currentStep.color, currentStep.fillColor)}
-          <View style={[styles.countBadge, { backgroundColor: currentStep.color }]}>
-            <Text style={styles.countBadgeText}>{currentStep.count}</Text>
-          </View>
+        <View style={styles.halo}>
+          <View style={styles.iconCircle}>{renderSenseIcon(currentStep.sense, 64, INK, TINTS[currentStep.sense])}</View>
         </View>
 
-        <Text style={[styles.stepInstruction, { color: Colors.text }]} accessibilityRole="header">
-          {currentStep.instruction}
+        <Text style={styles.stepTitle} accessibilityRole="header">
+          {currentStep.title.charAt(0) + currentStep.title.slice(1).toLowerCase()}
         </Text>
+        <Text style={styles.stepPrompt}>{currentStep.accessibilityHint}</Text>
 
-        <Text style={styles.stepPrompt}>
-          {currentStep.prompt}
-        </Text>
+        {/* Optional: tap one for each thing noticed */}
+        <View style={styles.countRow}>
+          {Array.from({ length: currentStep.count }, (_, i) => {
+            const on = i < noticed;
+            return (
+              <Bouncy
+                key={i}
+                still={reduceMotion}
+                style={[styles.countDot, on && styles.countDotOn]}
+                onPress={() => {
+                  // The last one gets the fuller "done" buzz
+                  triggerHaptic(i + 1 === currentStep.count ? "complete" : "step");
+                  setNoticed(i + 1);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Noticed ${i + 1} of ${currentStep.count}`}
+                accessibilityState={{ selected: on }}
+              >
+                {on ? <Ionicons name="checkmark" size={20} color="#FFFFFF" /> : <Text style={styles.countText}>{i + 1}</Text>}
+              </Bouncy>
+            );
+          })}
+        </View>
       </Animated.View>
 
-      <Text style={styles.footerTip}>{protocol.footerTip}</Text>
-
-      {/* Navigation Controls */}
       <View style={styles.navRow}>
-        {currentStepIndex > 0 ? (
-          <TouchableOpacity
-            style={styles.prevBtn}
-            onPress={handlePrevStep}
-            accessibilityRole="button"
-            accessibilityLabel="Go back to previous sense"
-            activeOpacity={0.8}
-          >
-            <Ionicons name="arrow-back" size={18} color={Colors.textSecondary} />
-            <Text style={styles.prevBtnText}>Previous</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={{ flex: 1 }} />
+        {currentStepIndex > 0 && (
+          <Bouncy still={reduceMotion} style={styles.prevBtn} onPress={handlePrevStep} accessibilityRole="button" accessibilityLabel="Go back to previous sense">
+            <Ionicons name="arrow-back" size={20} color={INK} />
+          </Bouncy>
         )}
-
-        <TouchableOpacity
-          style={[styles.nextBtn, { backgroundColor: currentStep.color }]}
+        <Bouncy
+          still={reduceMotion}
+          style={styles.nextBtn}
           onPress={handleNextStep}
           accessibilityRole="button"
-          accessibilityLabel={
-            currentStepIndex === totalSteps - 1
-              ? "Complete Grounding Exercise"
-              : `Next Sense: ${protocol.steps[currentStepIndex + 1]?.title}`
-          }
-          activeOpacity={0.85}
+          accessibilityLabel={isLast ? "Complete Grounding Exercise" : `Next Sense: ${protocol.steps[currentStepIndex + 1]?.title}`}
         >
-          <Text style={styles.nextBtnText}>
-            {currentStepIndex === totalSteps - 1 ? "Complete" : "Next Sense"}
-          </Text>
-          <Ionicons
-            name={currentStepIndex === totalSteps - 1 ? "checkmark" : "arrow-forward"}
-            size={18}
-            color={Colors.white}
-          />
-        </TouchableOpacity>
+          <Text style={styles.nextBtnText}>{isLast ? "Finish" : "Next"}</Text>
+          <Ionicons name={isLast ? "checkmark" : "arrow-forward"} size={18} color={Colors.white} />
+        </Bouncy>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Interactive Container
-  cardContainer: {
-    backgroundColor: Colors.white,
-    borderRadius: Theme.borderRadius.lg,
-    padding: Theme.spacing.lg,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  playerHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: Theme.spacing.md,
-  },
-  screenHeaderTitle: {
-    fontSize: 18,
-    fontFamily: Theme.fontFamily.bold,
-    color: "#0F172A", // Slate-900 (High contrast >= 7:1)
-  },
-  screenHeaderSub: {
-    fontSize: 13,
-    fontFamily: Theme.fontFamily.medium,
-    color: "#64748B", // Slate-500
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  progressDotsContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginVertical: Theme.spacing.sm,
-  },
-  progressDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#CBD5E1",
-  },
-  progressDotActive: {
-    height: 8,
-    borderRadius: 4,
-  },
-  progressDotPassed: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  stepContent: {
-    alignItems: "center",
-    paddingVertical: Theme.spacing.md,
-  },
-  iconCircleLarge: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-    marginBottom: Theme.spacing.md,
-  },
-  countBadge: {
-    position: "absolute",
-    bottom: -4,
-    right: -4,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: Colors.white,
-  },
-  countBadgeText: {
-    color: Colors.white,
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 16,
-  },
-  stepInstruction: {
-    fontSize: 18,
-    fontFamily: Theme.fontFamily.bold,
-    textAlign: "center",
-    marginBottom: 8,
-    paddingHorizontal: 8,
-  },
-  stepPrompt: {
-    fontSize: 14,
-    fontFamily: Theme.fontFamily.regular,
-    color: "#475569", // Slate-600 (Contrast >= 5.5:1)
-    textAlign: "center",
-    lineHeight: 21,
-    paddingHorizontal: 12,
-  },
-  footerTip: {
-    fontSize: 12,
-    fontFamily: Theme.fontFamily.regular,
-    color: "#64748B",
-    textAlign: "center",
-    marginVertical: 10,
-  },
-  navRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: Theme.spacing.sm,
-    gap: 12,
-  },
-  prevBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: Theme.borderRadius.md,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#F8FAFC",
-    minHeight: 48,
-  },
-  prevBtnText: {
-    fontSize: 15,
-    fontFamily: Theme.fontFamily.medium,
-    color: "#475569",
-  },
-  nextBtn: {
-    flex: 2,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: Theme.borderRadius.md,
-    minHeight: 48,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  nextBtnText: {
-    fontSize: 15,
-    fontFamily: Theme.fontFamily.bold,
-    color: Colors.white,
-  },
+  // Completion card
+  doneCard: { alignItems: "center", gap: 10, borderRadius: 32, borderWidth: 1, borderColor: "#ECE7DD", backgroundColor: "#FFFFFF", padding: 24 },
+  doneTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 26, color: INK, textAlign: "center", marginTop: 8 },
+  senseRow: { flexDirection: "row", justifyContent: "center", gap: 8, marginVertical: 16 },
+  senseDot: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
+  senseTick: { position: "absolute", right: -2, bottom: -2, width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: INK },
+  doneBtn: { flexGrow: 0, flexShrink: 0, flexBasis: "auto", alignSelf: "stretch" },
 
-  // Completion screen
-  successIconWrapper: {
-    alignItems: "center",
-    marginVertical: 12,
-  },
-  successTitle: {
-    fontSize: 22,
-    fontFamily: Theme.fontFamily.bold,
-    color: "#0F172A",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  successMessage: {
-    fontSize: 14,
-    fontFamily: Theme.fontFamily.regular,
-    color: "#475569",
-    textAlign: "center",
-    lineHeight: 22,
-    paddingHorizontal: 16,
-    marginBottom: 20,
-  },
-  summaryBadgeRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 8,
-    marginVertical: 10,
-  },
-  miniSenseBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  miniSenseCount: {
-    fontSize: 12,
-    fontFamily: Theme.fontFamily.bold,
-  },
+  // Step view
+  stage: { borderRadius: 32, padding: 20, gap: 16 },
+  topRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  progressRow: { flex: 1, flexDirection: "row", gap: 6 },
+  progressBar: { flex: 1, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF" },
+  progressOn: { backgroundColor: INK },
+  closeBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  stepContent: { alignItems: "center", paddingVertical: 12 },
+  halo: { width: 176, height: 176, borderRadius: 88, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.5)", marginBottom: 20 },
+  iconCircle: { width: 128, height: 128, borderRadius: 64, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  stepTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 24, color: INK, textAlign: "center", marginBottom: 8 },
+  stepPrompt: { fontFamily: Theme.fontFamily.medium, fontSize: 14, lineHeight: 20, color: "#5B544E", textAlign: "center", paddingHorizontal: 8 },
+  countRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 24 },
+  countDot: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  countDotOn: { backgroundColor: INK },
+  countText: { fontFamily: Theme.fontFamily.bold, fontSize: 15, color: INK },
+  navRow: { flexDirection: "row", gap: 10 },
+  prevBtn: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: INK, backgroundColor: "#FFFFFF" },
+  nextBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: 26, backgroundColor: INK },
+  nextBtnText: { fontFamily: Theme.fontFamily.bold, fontSize: 15, color: Colors.white },
+
+  footerTip: { fontSize: 12, fontFamily: Theme.fontFamily.regular, color: "#736B66", textAlign: "center", marginVertical: 10 },
 
   // Overview Mode (Contextual CBT)
   overviewContainer: {
@@ -634,7 +462,7 @@ const styles = StyleSheet.create({
   overviewSubtitle: {
     fontSize: 13,
     fontFamily: Theme.fontFamily.regular,
-    color: "#475569",
+    color: "#5F4A3C",
     marginBottom: 8,
   },
   overviewStepList: {
@@ -644,11 +472,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     padding: 10,
     borderRadius: Theme.borderRadius.md,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   overviewIconWrapper: {
     width: 36,
@@ -664,7 +492,7 @@ const styles = StyleSheet.create({
   overviewStepText: {
     fontSize: 14,
     fontFamily: Theme.fontFamily.bold,
-    color: "#1E293B", // High contrast
+    color: "#3B2416", // High contrast
   },
   primaryActionBtn: {
     flexDirection: "row",
@@ -672,7 +500,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     paddingVertical: 13,
-    borderRadius: Theme.borderRadius.md,
+    borderRadius: 24,
     minHeight: 48,
   },
   primaryActionBtnText: {

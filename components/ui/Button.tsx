@@ -61,7 +61,9 @@ export function Button({
 
   const handlePressIn = () => {
     Animated.spring(scale, {
-      toValue: 0.95,
+      toValue: 0.96,
+      speed: 50,
+      bounciness: 0,
       useNativeDriver: true,
     }).start();
   };
@@ -69,6 +71,8 @@ export function Button({
   const handlePressOut = () => {
     Animated.spring(scale, {
       toValue: 1,
+      speed: 14,
+      bounciness: 12,
       useNativeDriver: true,
     }).start();
   };
@@ -135,7 +139,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Theme.borderRadius.xl,
+    borderRadius: Theme.borderRadius.full,
     gap: Theme.spacing.sm,
   },
   size_sm: {

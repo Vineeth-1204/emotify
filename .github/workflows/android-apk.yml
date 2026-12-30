@@ -1,0 +1,41 @@
+name: Android APK
+
+on:
+  push:
+    branches: [ui-rework]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build installable APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Public by design: it is inside every copy of the app.
+      EXPO_PUBLIC_CONVEX_URL: https://adorable-flamingo-571.ap-southeast-2.convex.cloud
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci --legacy-peer-deps
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      # Signed with the debug key: fine for installing on a phone, not for the Play Store.
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emotify-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

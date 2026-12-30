@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Dimensions, Animated, ScrollView } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Dimensions, Animated, ScrollView, } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { CHECKIN_POST_SESSION_HREF, isCheckinReturn } from "@/common/checkinReturn";
 import { useAppAuth } from "@/utils/auth";
@@ -11,14 +11,18 @@ import { Button } from "@/components/ui/Button";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import * as Speech from "expo-speech";
-import Svg, { Circle, Path, G } from "react-native-svg";
+import { speakCalm, stopCalm } from "@/utils/calmVoice";
+import { useCalmMusic } from "@/utils/useCalmMusic";
+import { JPMR_VOICE } from "@/components/jpmr/voiceClips";
 import * as SecureStore from "expo-secure-store";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAvatar } from "@/context/AvatarContext";
 import { EmotyAvatar } from "@/components/avatar/EmotyAvatar";
 import { CalmPointToken } from "@/components/svg/system";
 import { JPMR_STEPS, JPMRStep, JPMRMediaViewer, PlayState } from "@/components/jpmr";
+import { ElasticNumber } from "@/components/ui/ElasticNumber";
+import { initialWindowMetrics } from "react-native-safe-area-context";
+import { PopupModal, Sheet } from "@/components/ui/PopupModal";
 
 const { width } = Dimensions.get('window');
 
@@ -104,8 +108,8 @@ function IntensitySelector({ value, onChange, activeColor }: IntensitySelectorPr
         </TouchableOpacity>
 
         <View style={styles.valueDisplay}>
-          <Text style={[styles.intensityNum, { color: level.color }]}>{value}</Text>
-          <View style={[styles.badgeContainer, { backgroundColor: level.color }]}>
+          <ElasticNumber value={value} style={[styles.intensityNum, { color: level.color }]} />
+          <View style={[styles.badgeContainer, { backgroundColor: `${level.color}26` }]}>
             <Text style={styles.badgeText}>{level.text}</Text>
           </View>
         </View>
@@ -195,6 +199,34 @@ export default function JPMRScreen() {
     ? jpmrVideosFromConvex[activeStep]
     : null;
 
+  // An unfinished session found on this phone, offered in the pop-up at the bottom of the screen
+  const [saved, setSaved] = useState<any>(null);
+  const [resumeOpen, setResumeOpen] = useState(false);
+
+  const startFresh = async () => {
+    setResumeOpen(false);
+    if (user) await SecureStore.deleteItemAsync(`jpmr_in_progress_${user.id}`).catch(() => { });
+  };
+
+  const resume = () => {
+    setResumeOpen(false);
+    setPreIntensity(saved.preIntensity ?? 5);
+    setElapsedTime(saved.elapsedTime ?? 0);
+    setStartedAt(saved.startedAt ?? Date.now());
+    setActiveStep(saved.activeStep ?? 0);
+    if (saved.sourceType || saved.attemptId || saved.triageId) {
+      setSessionProvenance({
+        sourceType: saved.sourceType || "self_initiated",
+        attemptId: saved.attemptId,
+        triageId: saved.triageId,
+      });
+    }
+    setStep(2);
+    setPlayState('SPEAK_TENSE');
+    setWaitingForProceed(false);
+    setIsPlaying(true);
+  };
+
   // Load saved session if exists
   useEffect(() => {
     const checkSavedSession = async () => {
@@ -203,40 +235,8 @@ export default function JPMRScreen() {
         const saved = await SecureStore.getItemAsync(`jpmr_in_progress_${user.id}`);
         if (saved) {
           const parsed = JSON.parse(saved);
-          Alert.alert(
-            "Resume Relaxation?",
-            `You have an incomplete session at Step ${parsed.activeStep + 1} (${JPMR_STEPS[parsed.activeStep]?.title || 'Intro'}). Would you like to resume?`,
-            [
-              {
-                text: "Start Fresh",
-                style: "destructive",
-                onPress: async () => {
-                  await SecureStore.deleteItemAsync(`jpmr_in_progress_${user.id}`).catch(() => { });
-                }
-              },
-              {
-                text: "Resume",
-                style: "default",
-                onPress: () => {
-                  setPreIntensity(parsed.preIntensity ?? 5);
-                  setElapsedTime(parsed.elapsedTime ?? 0);
-                  setStartedAt(parsed.startedAt ?? Date.now());
-                  setActiveStep(parsed.activeStep ?? 0);
-                  if (parsed.sourceType || parsed.attemptId || parsed.triageId) {
-                    setSessionProvenance({
-                      sourceType: parsed.sourceType || "self_initiated",
-                      attemptId: parsed.attemptId,
-                      triageId: parsed.triageId,
-                    });
-                  }
-                  setStep(2);
-                  setPlayState('SPEAK_TENSE');
-                  setWaitingForProceed(false);
-                  setIsPlaying(true);
-                }
-              }
-            ]
-          );
+          setSaved(parsed);
+          setResumeOpen(true);
         }
       } catch (e) {
         console.error("Error loading saved session", e);
@@ -273,10 +273,14 @@ export default function JPMRScreen() {
 
   const createLog = useMutation(api.jpmrLogs.create);
 
+  // Music keeps playing while waiting for the next step, not while paused
+  const [musicOn, setMusicOn] = useState(true);
+  useCalmMusic(musicOn && step === 2 && (isPlaying || waitingForProceed));
+
   // TTS cleanup on unmount
   useEffect(() => {
     return () => {
-      Speech.stop();
+      stopCalm();
     };
   }, []);
 
@@ -296,7 +300,7 @@ export default function JPMRScreen() {
     let timer: any;
 
     if (!isPlaying || step !== 2) {
-      Speech.stop();
+      stopCalm();
       return;
     }
 
@@ -304,17 +308,7 @@ export default function JPMRScreen() {
     if (!currentStepData) return;
 
     if (playState === 'SPEAK_TENSE') {
-      Speech.stop();
-      Speech.speak(currentStepData.tenseScript, {
-        rate: 0.8,
-        onDone: () => {
-          setPlayState('TENSE_WAITING');
-        },
-        onError: (e) => {
-          console.error("TTS error", e);
-          setPlayState('TENSE_WAITING');
-        }
-      });
+      speakCalm(currentStepData.tenseScript, () => setPlayState('TENSE_WAITING'), JPMR_VOICE[activeStep]?.tense);
     } else if (playState === 'TENSE_COUNTDOWN') {
       if (countdown > 0) {
         timer = setTimeout(() => {
@@ -325,20 +319,10 @@ export default function JPMRScreen() {
         setPlayState('SPEAK_RELEASE');
       }
     } else if (playState === 'SPEAK_RELEASE') {
-      Speech.stop();
-      Speech.speak(currentStepData.releaseScript, {
-        rate: 0.8,
-        onDone: () => {
-          const releaseCountdownVal = (activeStep === 0) ? 6 : 8;
-          setPlayState('RELEASE_COUNTDOWN');
-          setCountdown(releaseCountdownVal);
-        },
-        onError: () => {
-          const releaseCountdownVal = (activeStep === 0) ? 6 : 8;
-          setPlayState('RELEASE_COUNTDOWN');
-          setCountdown(releaseCountdownVal);
-        }
-      });
+      speakCalm(currentStepData.releaseScript, () => {
+        setPlayState('RELEASE_COUNTDOWN');
+        setCountdown(activeStep === 0 ? 6 : 8);
+      }, JPMR_VOICE[activeStep]?.release);
     } else if (playState === 'RELEASE_COUNTDOWN') {
       if (countdown > 0) {
         timer = setTimeout(() => {
@@ -350,7 +334,7 @@ export default function JPMRScreen() {
           setWaitingForProceed(true);
         } else {
           setIsPlaying(false);
-          Speech.stop();
+          stopCalm();
           setStep(3); // completion page
         }
       }
@@ -375,7 +359,7 @@ export default function JPMRScreen() {
 
   const handlePause = () => {
     setIsPlaying(false);
-    Speech.stop();
+    stopCalm();
     if (user && startedAt > 0) {
       saveProgress(activeStep, preIntensity, elapsedTime, startedAt);
     }
@@ -403,65 +387,53 @@ export default function JPMRScreen() {
     }
   };
 
+  // The session is waiting on a tap. A buzz, since eyes may well be closed.
+  const yourTurn = playState === 'TENSE_WAITING' || waitingForProceed;
+  useEffect(() => {
+    if (step === 2 && yourTurn) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
+  }, [step, yourTurn]);
+
+  // In-app sheet rather than Alert, which shows nothing on web
+  const [showQuit, setShowQuit] = useState(false);
+  const wasPlaying = useRef(false);
+
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/(auth)/(tabs)/tools"));
+
   const handleBackPress = () => {
-    if (step === 2) {
-      Alert.alert(
-        "Exit Relaxation?",
-        "Would you like to save your progress so you can resume later, or discard this session?",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Discard",
-            style: "destructive",
-            onPress: async () => {
-              setIsPlaying(false);
-              Speech.stop();
-              if (user) {
-                await SecureStore.deleteItemAsync(`jpmr_in_progress_${user.id}`).catch(() => { });
-              }
-              router.back();
-            }
-          },
-          {
-            text: "Save & Exit",
-            style: "default",
-            onPress: async () => {
-              setIsPlaying(false);
-              Speech.stop();
-              if (user && startedAt > 0) {
-                await saveProgress(activeStep, preIntensity, elapsedTime, startedAt);
-              }
-              router.back();
-            }
-          }
-        ]
-      );
-    } else {
-      router.back();
-    }
+    if (step !== 2) return leave();
+    wasPlaying.current = isPlaying;
+    handlePause();
+    setShowQuit(true);
   };
 
-  const handleStopSession = () => {
-    Alert.alert(
-      "Stop Session?",
-      "Are you sure you want to end this relaxation session? Your progress will not be saved.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Stop",
-          style: "destructive",
-          onPress: () => {
-            setIsPlaying(false);
-            Speech.stop();
-            setWaitingForProceed(false);
-            if (user) {
-              SecureStore.deleteItemAsync(`jpmr_in_progress_${user.id}`).catch(() => { });
-            }
-            setStep(1);
-          }
-        }
-      ]
-    );
+  const handleKeepGoing = () => {
+    setShowQuit(false);
+    if (wasPlaying.current) handleResume();
+  };
+
+  // handleBackPress has already paused and saved the progress
+  const handleSaveAndExit = () => {
+    setShowQuit(false);
+    leave();
+  };
+
+  const handleQuit = () => {
+    setShowQuit(false);
+    setWaitingForProceed(false);
+    if (user) {
+      SecureStore.deleteItemAsync(`jpmr_in_progress_${user.id}`).catch(() => { });
+    }
+    leave();
+  };
+
+  const handlePreviousStep = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+    stopCalm();
+    setActiveStep(activeStep - 1);
+    setPlayState('SPEAK_TENSE');
+    setCountdown(5);
+    setWaitingForProceed(false);
+    setIsPlaying(true);
   };
 
   const handleProceedToNextStep = () => {
@@ -513,37 +485,44 @@ export default function JPMRScreen() {
   };
 
   const progress = ((activeStep + 1) / JPMR_STEPS.length) * 100;
-  const strokeDashoffset = 440 - (440 * progress) / 100;
 
   const renderCircleContent = () => {
+    if (waitingForProceed) {
+      return (
+        <View style={styles.circleContent}>
+          <Ionicons name="arrow-forward" size={28} color="#33302D" />
+          <Text style={styles.circleLabel}>Next</Text>
+        </View>
+      );
+    }
     switch (playState) {
       case 'SPEAK_TENSE':
       case 'SPEAK_RELEASE':
         return (
           <View style={styles.circleContent}>
-            <Ionicons name="volume-medium-outline" size={30} color={Colors.primary} />
-            <Text style={[styles.circleLabel, { color: Colors.primary }]}>Listen</Text>
+            <Ionicons name="volume-medium-outline" size={30} color="#33302D" />
+            <Text style={styles.circleLabel}>Listen</Text>
           </View>
         );
       case 'TENSE_WAITING':
         return (
           <View style={styles.circleContent}>
-            <Ionicons name="play" size={28} color={Colors.primary} />
-            <Text style={[styles.circleLabel, { color: Colors.primary }]}>Start</Text>
+            <Ionicons name="play" size={28} color="#33302D" />
+            <Text style={styles.circleLabel}>Start</Text>
           </View>
         );
       case 'TENSE_COUNTDOWN':
         return (
           <View style={styles.circleContent}>
-            <Text style={[styles.circleValue, { color: '#EA580C' }]}>{countdown}</Text>
-            <Text style={[styles.circleLabel, { color: '#EA580C' }]}>Tense</Text>
+            <ElasticNumber value={countdown} style={styles.circleValue} />
+            <Text style={styles.circleLabel}>Tense</Text>
           </View>
         );
       case 'RELEASE_COUNTDOWN':
         return (
           <View style={styles.circleContent}>
-            <Text style={[styles.circleValue, { color: '#10B981' }]}>{countdown}</Text>
-            <Text style={[styles.circleLabel, { color: '#10B981' }]}>Release</Text>
+            <ElasticNumber value={countdown} style={styles.circleValue} />
+            <Text style={styles.circleLabel}>Release</Text>
           </View>
         );
       default:
@@ -552,19 +531,35 @@ export default function JPMRScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { paddingTop: insets.top }, { paddingBottom: initialWindowMetrics?.insets.bottom ?? 0 }]}>
       <LinearGradient
-        colors={['#F4F3FF', '#E0DBFF']}
+        colors={['#F7F4F2', '#F7F4F2']}
         style={StyleSheet.absoluteFill}
       />
 
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleBackPress} style={styles.backBtn}>
+        <TouchableOpacity onPress={handleBackPress} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={Colors.text} />
         </TouchableOpacity>
+        {step === 2 && (
+          <View style={styles.progressTrack} accessibilityLabel={`Step ${activeStep + 1} of ${JPMR_STEPS.length}`}>
+            <View style={[styles.progressFill, { width: `${progress}%` }]} />
+          </View>
+        )}
+        {step === 2 && (
+          <TouchableOpacity
+            onPress={() => setMusicOn(!musicOn)}
+            style={[styles.backBtn, { marginLeft: "auto" }]}
+            accessibilityRole="switch"
+            accessibilityLabel="Background music"
+            accessibilityState={{ checked: musicOn }}
+          >
+            <Ionicons name={musicOn ? "musical-notes" : "volume-mute"} size={22} color={Colors.text} />
+          </TouchableOpacity>
+        )}
       </View>
 
-      <ScrollView
+      <ScrollView key={step} bounces={false} overScrollMode="never"
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -572,16 +567,23 @@ export default function JPMRScreen() {
         {/* STEP 1: Introduction Screen */}
         {step === 1 && (
           <View style={styles.stepContent}>
-            <Text style={styles.title}>Guided JPMR Relaxation</Text>
-            <View style={{ alignItems: "center", marginVertical: 14 }}>
-              <EmotyAvatar state="breathing" size="lg" />
+            <View style={styles.hero}>
+              <View style={styles.heroBlob} />
+              <EmotyAvatar state="breathing" size="md" />
+              <Text style={styles.heroTitle} accessibilityRole="header">Muscle relaxation</Text>
+              <Text style={styles.heroText}>Tense, then let go. One muscle group at a time.</Text>
+              <View style={styles.factRow}>
+                {([["time", "12 min"], ["body", "15 steps"], ["bed", "Sit or lie down"]] as const).map(([icon, label]) => (
+                  <View key={label} style={styles.fact}>
+                    <Ionicons name={icon} size={14} color="#33302D" />
+                    <Text style={styles.factText}>{label}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
-            <Text style={styles.subtitle}>
-              This is a guided relaxation to release muscle tension. Find a comfortable seat or lie down. It takes about 12 minutes. Press Start when ready.
-            </Text>
 
             <View style={styles.ratingCard}>
-              <Text style={styles.ratingHeading}>Rate your current body tension</Text>
+              <Text style={styles.ratingHeading}>How tense is your body?</Text>
               <IntensitySelector
                 value={preIntensity}
                 onChange={setPreIntensity}
@@ -590,7 +592,7 @@ export default function JPMRScreen() {
             </View>
 
             <Button
-              title="Start Session"
+              title="Start session"
               onPress={handleStartSession}
               style={styles.actionBtn}
             />
@@ -617,77 +619,17 @@ export default function JPMRScreen() {
               disabled={!(playState === 'TENSE_WAITING' || waitingForProceed)}
               style={styles.playerWrapper}
             >
-              <Svg width={130} height={130} viewBox="0 0 130 130">
-                <Circle
-                  cx={65}
-                  cy={65}
-                  r={52}
-                  stroke="#EBE9FE"
-                  strokeWidth={6}
-                  fill="transparent"
-                />
-                <Circle
-                  cx={65}
-                  cy={65}
-                  r={52}
-                  stroke={Colors.primary}
-                  strokeWidth={6}
-                  fill="transparent"
-                  strokeDasharray={327}
-                  strokeDashoffset={327 - (327 * progress) / 100}
-                  strokeLinecap="round"
-                  transform="rotate(-90 65 65)"
-                />
-              </Svg>
-              <View style={styles.circleContentOverlay}>
-                {renderCircleContent()}
-              </View>
+              {renderCircleContent()}
             </TouchableOpacity>
 
-            <View style={styles.subtitleCard}>
-              <Ionicons name="chatbubble-ellipses" size={20} color={Colors.primary} style={{ marginBottom: 6 }} />
-              <Text style={styles.subtitleText}>
-                {playState === 'SPEAK_TENSE' || playState === 'TENSE_WAITING' || playState === 'TENSE_COUNTDOWN'
-                  ? currentStepData.tenseScript
-                  : currentStepData.releaseScript}
-              </Text>
-            </View>
+            <Text style={styles.subtitleText}>
+              {playState === 'SPEAK_TENSE' || playState === 'TENSE_WAITING' || playState === 'TENSE_COUNTDOWN'
+                ? currentStepData.tenseScript
+                : currentStepData.releaseScript}
+            </Text>
 
-            <Text style={styles.timerText}>{formatTime(elapsedTime)} elapsed</Text>
+            <Text style={styles.timerText}>{formatTime(elapsedTime)}</Text>
 
-            {playState === 'TENSE_WAITING' ? (
-              <Button
-                title={
-                  activeStep === 0
-                    ? "Start Breathing"
-                    : activeStep === JPMR_STEPS.length - 1
-                      ? "Start Reflection"
-                      : "Start Tensing"
-                }
-                onPress={handleStartTensing}
-                style={styles.actionBtn}
-              />
-            ) : waitingForProceed ? (
-              <Button
-                title={`Start ${JPMR_STEPS[activeStep + 1]?.title || 'Next'}`}
-                onPress={handleProceedToNextStep}
-                style={styles.actionBtn}
-              />
-            ) : (
-              <View style={styles.controlRow}>
-                {isPlaying ? (
-                  <TouchableOpacity style={styles.controlBtn} onPress={handlePause}>
-                    <Ionicons name="pause" size={28} color={Colors.white} />
-                    <Text style={styles.controlBtnText}>Pause Relaxation</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity style={styles.controlBtn} onPress={handleResume}>
-                    <Ionicons name="play" size={28} color={Colors.white} />
-                    <Text style={styles.controlBtnText}>Resume Relaxation</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
           </View>
         )}
 
@@ -767,6 +709,102 @@ export default function JPMRScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Always in the same place, so there is nothing to hunt for mid-session */}
+      {step === 2 && currentStepData && (
+        <View style={styles.dock}>
+          <Text style={[styles.hint, yourTurn && styles.hintTurn]} accessibilityLiveRegion="polite">
+            {yourTurn ? 'Your turn. Tap the button.'
+              : !isPlaying ? 'Paused'
+              : playState === 'TENSE_COUNTDOWN' ? 'Hold it'
+              : playState === 'RELEASE_COUNTDOWN' ? 'Let go'
+              : 'Just listen. Nothing to tap.'}
+          </Text>
+            {playState === 'TENSE_WAITING' ? (
+              <Button
+                title={
+                  activeStep === 0
+                    ? "Start Breathing"
+                    : activeStep === JPMR_STEPS.length - 1
+                      ? "Start Reflection"
+                      : "Start Tensing"
+                }
+                onPress={handleStartTensing}
+                style={styles.actionBtn}
+              />
+            ) : waitingForProceed ? (
+              <Button
+                title={`Start ${JPMR_STEPS[activeStep + 1]?.title || 'Next'}`}
+                onPress={handleProceedToNextStep}
+                style={styles.actionBtn}
+              />
+            ) : (
+              <View style={styles.controlRow}>
+                {isPlaying ? (
+                  <TouchableOpacity style={styles.controlBtn} onPress={handlePause}>
+                    <Ionicons name="pause" size={28} color={Colors.white} />
+                    <Text style={styles.controlBtnText}>Pause</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={styles.controlBtn} onPress={handleResume}>
+                    <Ionicons name="play" size={28} color={Colors.white} />
+                    <Text style={styles.controlBtnText}>Resume</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            <View style={styles.secondaryRow}>
+              <TouchableOpacity
+                onPress={handlePreviousStep}
+                disabled={activeStep === 0}
+                style={[styles.secondaryBtn, activeStep === 0 && styles.stepperBtnDisabled]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="arrow-back" size={18} color="#33302D" />
+                <Text style={styles.secondaryText}>Previous step</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleBackPress} style={[styles.secondaryBtn, styles.quitBtn]} accessibilityRole="button">
+                <Ionicons name="close" size={18} color="#B4432F" />
+                <Text style={[styles.secondaryText, styles.quitText]}>Quit</Text>
+              </TouchableOpacity>
+            </View>
+        </View>
+      )}
+
+      <PopupModal visible={resumeOpen} onRequestClose={() => setResumeOpen(false)}>
+        <View style={styles.sheetOverlay}>
+          <Sheet style={styles.sheet}>
+            <Text style={styles.ratingHeading} accessibilityRole="header">Pick up where you left off?</Text>
+            <Text style={styles.sheetNote}>
+              {saved ? `Step ${saved.activeStep + 1}: ${JPMR_STEPS[saved.activeStep]?.title || 'Intro'}` : ''}
+            </Text>
+            <TouchableOpacity style={styles.sheetMain} onPress={resume} accessibilityRole="button">
+              <Text style={styles.sheetMainText}>Resume</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.sheetBtn} onPress={startFresh} accessibilityRole="button">
+              <Text style={styles.sheetBtnText}>Start fresh</Text>
+            </TouchableOpacity>
+          </Sheet>
+        </View>
+      </PopupModal>
+
+      <PopupModal visible={showQuit} onRequestClose={handleKeepGoing}>
+        <View style={styles.sheetOverlay}>
+          <Sheet style={styles.sheet}>
+            <Text style={styles.ratingHeading} accessibilityRole="header">Leave this session?</Text>
+            <TouchableOpacity style={styles.sheetMain} onPress={handleKeepGoing} accessibilityRole="button">
+              <Text style={styles.sheetMainText}>Keep going</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.sheetBtn} onPress={handleSaveAndExit} accessibilityRole="button">
+              <Text style={styles.secondaryText}>Save and finish later</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.sheetBtn, styles.quitBtn]} onPress={handleQuit} accessibilityRole="button">
+              <Text style={[styles.secondaryText, styles.quitText]}>Quit without saving</Text>
+            </TouchableOpacity>
+          </Sheet>
+        </View>
+      </PopupModal>
     </View>
   );
 }
@@ -774,12 +812,30 @@ export default function JPMRScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
+    flexDirection: 'row',
     paddingHorizontal: Theme.spacing.lg,
     paddingTop: Theme.spacing.sm,
     paddingBottom: Theme.spacing.xs,
     width: '100%',
     zIndex: 10,
   },
+  progressTrack: { flex: 1, alignSelf: 'center', height: 6, borderRadius: 3, marginHorizontal: 14, backgroundColor: '#E6E0D5', overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: '#33302D' },
+  secondaryRow: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 10 },
+  secondaryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: '#33302D', backgroundColor: '#FFFFFF' },
+  secondaryText: { fontFamily: Theme.fontFamily.bold, fontSize: 14, color: '#33302D' },
+  quitBtn: { borderColor: '#B4432F' },
+  quitText: { color: '#B4432F' },
+  sheetOverlay: { flex: 1, justifyContent: 'flex-end', },
+  sheet: { gap: 10, padding: 20, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#FDFBF6', paddingBottom: 8 + (initialWindowMetrics?.insets.bottom ?? 0) },
+  sheetNote: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: '#6B655F', textAlign: 'center', marginTop: -6, marginBottom: 6 },
+  sheetBtnText: { fontFamily: Theme.fontFamily.bold, fontSize: 15, color: '#33302D' },
+  dock: { width: '100%', alignItems: 'center', gap: 8, paddingHorizontal: Theme.spacing.lg, paddingTop: 10, paddingBottom: 8, borderTopWidth: 1, borderColor: '#E6E0D5' },
+  hint: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: '#6B655F', textAlign: 'center' },
+  hintTurn: { fontFamily: Theme.fontFamily.bold, fontSize: 16, color: '#33302D' },
+  sheetMain: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: '#33302D' },
+  sheetMainText: { fontFamily: Theme.fontFamily.bold, fontSize: 15, color: '#FFFFFF' },
+  sheetBtn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#33302D', backgroundColor: '#FFFFFF' },
   backBtn: {
     alignSelf: 'flex-start',
     width: 44,
@@ -807,9 +863,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#000',
     borderWidth: 2,
-    borderColor: '#7C3AED',
+    borderColor: '#33302D',
     marginBottom: Theme.spacing.lg,
-    shadowColor: '#7C3AED',
+    shadowColor: '#33302D',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 12,
@@ -824,7 +880,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     left: 10,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    backgroundColor: 'rgba(16, 33, 31, 0.75)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
@@ -854,28 +910,15 @@ const styles = StyleSheet.create({
     marginBottom: Theme.spacing.lg,
     paddingHorizontal: Theme.spacing.md,
   },
-  ratingCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 24,
-    padding: Theme.spacing.lg,
-    width: width - Theme.spacing.lg * 2,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.7)',
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 4,
-    marginBottom: Theme.spacing.xxl,
-  },
-  ratingHeading: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.md,
-    color: Colors.text,
-    textAlign: 'center',
-    marginBottom: Theme.spacing.sm,
-    letterSpacing: 0.2,
-  },
+  hero: { width: '100%', alignItems: 'center', gap: 6, padding: 18, borderRadius: 32, backgroundColor: '#ECEAF8', overflow: 'hidden', marginBottom: 12 },
+  heroBlob: { position: 'absolute', width: 200, height: 200, borderRadius: 100, top: -90, right: -60, backgroundColor: '#DFDBF4' },
+  heroTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 24, color: '#33302D', textAlign: 'center' },
+  heroText: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: '#5B544E', textAlign: 'center' },
+  factRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 6 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 16, backgroundColor: '#FFFFFF' },
+  factText: { fontFamily: Theme.fontFamily.bold, fontSize: 12, color: '#33302D' },
+  ratingCard: { backgroundColor: '#FFFFFF', borderRadius: 26, padding: 18, width: '100%', borderWidth: 1, borderColor: '#ECE7DD', marginBottom: 16 },
+  ratingHeading: { fontFamily: Theme.fontFamily.bold, fontSize: 16, color: '#33302D', textAlign: 'center', marginBottom: 12 },
   actionBtn: {
     width: width - Theme.spacing.lg * 2,
     borderRadius: Theme.borderRadius.lg,
@@ -889,14 +932,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: 'transparent',
   },
-  playerWrapper: {
-    position: 'relative',
-    width: 130,
-    height: 130,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginVertical: Theme.spacing.md,
-  },
+  playerWrapper: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#33302D', marginBottom: 16 },
   circleContentOverlay: {
     position: 'absolute',
     justifyContent: 'center',
@@ -906,24 +942,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  circleValue: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 40,
-    lineHeight: 46,
-  },
-  circleLabel: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 11,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginTop: -2,
-  },
-  timerText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.md,
-    color: Colors.text,
-    marginBottom: Theme.spacing.xxl,
-  },
+  circleValue: { fontFamily: Theme.fontFamily.bold, fontSize: 40, lineHeight: 46, color: '#33302D', textAlign: 'center' },
+  circleLabel: { fontFamily: Theme.fontFamily.bold, fontSize: 13, color: '#33302D' },
+  timerText: { fontFamily: Theme.fontFamily.medium, fontSize: 12, color: '#6B655F', marginBottom: 16, fontVariant: ['tabular-nums'] },
   controlRow: {
     flexDirection: 'row',
     gap: Theme.spacing.md,
@@ -1001,30 +1022,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: '100%',
   },
-  selectorContainer: {
-    alignItems: 'center',
-    marginVertical: Theme.spacing.md,
-    width: '100%',
-  },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    paddingHorizontal: Theme.spacing.md,
-    marginBottom: Theme.spacing.md,
-  },
-  stepperBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: '#F3F0FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#EBE9FE',
-    ...Theme.shadows.tertiary,
-  },
+  selectorContainer: { alignItems: 'center', width: '100%' },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 8 },
+  stepperBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, borderColor: '#33302D' },
   stepperBtnDisabled: {
     opacity: 0.3,
   },
@@ -1032,11 +1032,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minWidth: 100,
   },
-  intensityNum: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 64,
-    lineHeight: 70,
-  },
+  intensityNum: { fontFamily: Theme.fontFamily.bold, fontSize: 52, lineHeight: 58 },
   intensityLabel: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: Theme.fontSize.md,
@@ -1044,29 +1040,9 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
-  badgeContainer: {
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    marginTop: 2,
-    ...Theme.shadows.tertiary,
-  },
-  badgeText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 10,
-    color: Colors.white,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  descCard: {
-    backgroundColor: 'rgba(244, 243, 255, 0.6)',
-    borderRadius: 16,
-    padding: Theme.spacing.md,
-    width: '100%',
-    marginBottom: Theme.spacing.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(235, 233, 254, 0.5)',
-  },
+  badgeContainer: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3 },
+  badgeText: { fontFamily: Theme.fontFamily.bold, fontSize: 12, color: '#33302D' },
+  descCard: { width: '100%', marginBottom: 14 },
   intensityDesc: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: Theme.fontSize.sm - 1,
@@ -1074,54 +1050,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
-  intensityGrid: {
-    width: '100%',
-    gap: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gridRow: {
-    flexDirection: 'row',
-    gap: 10,
-    justifyContent: 'center',
-    width: '100%',
-  },
-  gridCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  gridCircleUnselected: {
-    backgroundColor: '#FAF9FF',
-    borderColor: '#E8E5FF',
-  },
+  intensityGrid: { width: '100%', gap: 8, alignItems: 'center' },
+  gridRow: { flexDirection: 'row', gap: 8, justifyContent: 'center', width: '100%' },
+  gridCircle: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
+  gridCircleUnselected: { backgroundColor: '#FFFFFF', borderColor: '#E6E0D5' },
   gridCircleText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: Theme.fontSize.md,
   },
-  subtitleCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderRadius: 20,
-    padding: Theme.spacing.lg,
-    width: width - Theme.spacing.lg * 2,
-    alignItems: 'center',
-    marginBottom: Theme.spacing.lg,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.7)',
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 3,
-  },
-  subtitleText: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: Theme.fontSize.sm,
-    color: Colors.text,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
+  subtitleText: { fontFamily: Theme.fontFamily.medium, fontSize: 15, lineHeight: 22, color: '#5B544E', textAlign: 'center', paddingHorizontal: 8, marginBottom: 12 },
 });

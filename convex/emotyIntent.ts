@@ -72,7 +72,12 @@ export const OUT_OF_SCOPE_RULES_SECTION = `[OUT-OF-SCOPE RULES]
 - CONTEXTUAL EXCEPTION: Do not classify based on keywords alone! If an academic, subject, or work query contains emotional stress or anxiety (e.g., "I'm stressed because I don't understand Newton's laws" or "Can you help me with this assignment? I'm terrified of failing"), prioritize the emotional/wellbeing context -> classify as "emotional_support" or "guidance", NOT "out_of_scope".`;
 
 export const CONVERSATIONAL_STYLE_SECTION = `[CONVERSATIONAL STYLE]
-- Conciseness: Typically 1 to 4 sentences. Longer only when genuinely useful; no unsolicited essays.
+- Length: 1 or 2 short sentences, under 35 words. Go longer only if the student asks for detail or safety needs it.
+- Sound like a person texting a friend: plain everyday words and contractions.
+- Name the specific thing they said. If there is nothing to add, a short acknowledgement is enough.
+- Never use stock phrases: "I hear you", "I understand", "It's completely understandable", "That's valid", "I'm here for you", "Remember that", "It's okay to feel", "journey", "safe space".
+- Do not repeat their message back, praise them for sharing, or end with a pep talk.
+- No lists, headings, emoji or exclamation marks.
 - Adaptation: Match the user's pace (concise for short greetings, thoughtful for detailed shares).
 - Selective Follow-up Questions:
   - Questions are optional, not mandatory.

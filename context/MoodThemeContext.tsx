@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 import { useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import { useAppAuth } from '@/utils/auth';
@@ -64,7 +64,7 @@ export function useActiveEmotion(): string | null {
   return context.activeEmotion;
 }
 
-export function useStyles<T extends StyleSheet.NamedStyles<T>>(
+export function useStyles<T extends Record<string, ViewStyle | TextStyle | ImageStyle>>(
   styleFactory: (colors: ThemeColorsType) => T
 ): T {
   const colors = useThemeColors();

@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Animated,
   AccessibilityInfo,
-  Dimensions,
 } from "react-native";
 import Svg, {
   Path,
@@ -18,9 +17,6 @@ import Svg, {
 } from "react-native-svg";
 import { JPMRStep } from "./types";
 import { Theme } from "@/constants/Theme";
-import { Colors } from "@/constants/Colors";
-
-const { width } = Dimensions.get("window");
 
 interface JPMRStepIllustrationProps {
   step: JPMRStep;
@@ -87,9 +83,8 @@ export const JPMRStepIllustration: React.FC<JPMRStepIllustrationProps> = ({
     };
   }, [reduceMotion, isTensing, step.focusArea]);
 
-  const activeColor = isTensing ? "#F43F5E" : "#10B981";
-  const activeGlow = isTensing ? "rgba(244, 63, 94, 0.4)" : "rgba(16, 185, 129, 0.35)";
-  const baseSilhouetteColor = "#334155";
+  const activeColor = isTensing ? "#EE7B5B" : "#4E9A6B";
+  const baseSilhouetteColor = "#E6E0D5";
 
   // Anatomical SVG rendering for the 15 focus areas
   const renderAnatomySvg = () => {
@@ -164,7 +159,7 @@ export const JPMRStepIllustration: React.FC<JPMRStepIllustrationProps> = ({
             cy={22}
             r={13}
             fill={headColor}
-            stroke={isTarget(["face_jaw"]) ? activeColor : "#475569"}
+            stroke={isTarget(["face_jaw"]) ? activeColor : "#E6E0D5"}
             strokeWidth={isTarget(["face_jaw"]) ? 2.5 : 1}
           />
 
@@ -332,176 +327,23 @@ export const JPMRStepIllustration: React.FC<JPMRStepIllustrationProps> = ({
 
   return (
     <View
-      style={[styles.container, style]}
+      style={[styles.container, { backgroundColor: isTensing ? "#FDE1D2" : "#D9EFCB" }, style]}
       accessible={true}
       accessibilityRole="image"
       accessibilityLabel={a11yText}
       accessibilityHint="Demonstrates the muscle group and action for this relaxation step"
     >
-      {/* Top Header Row with Demonstration Status */}
-      <View style={styles.headerRow}>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>Local Visual Guide</Text>
-        </View>
-
-        <View
-          style={[
-            styles.phasePill,
-            { backgroundColor: isTensing ? "rgba(244, 63, 94, 0.2)" : "rgba(16, 185, 129, 0.2)" },
-          ]}
-        >
-          <View
-            style={[
-              styles.phaseDot,
-              { backgroundColor: isTensing ? "#F43F5E" : "#10B981" },
-            ]}
-          />
-          <Text
-            style={[
-              styles.phaseText,
-              { color: isTensing ? "#FB7185" : "#34D399" },
-            ]}
-          >
-            {isTensing ? "TENSE (5s)" : "RELEASE (8s)"}
-          </Text>
-        </View>
-      </View>
-
-      {/* Main Illustration Body */}
-      <View style={styles.contentRow}>
+      <View style={styles.halo}>
         {/* Anatomical Silhouette with Pulse */}
-        <Animated.View
-          style={[
-            styles.svgWrapper,
-            {
-              transform: [{ scale: pulseAnim }],
-              shadowColor: activeColor,
-            },
-          ]}
-        >
-          {renderAnatomySvg()}
-        </Animated.View>
-
-        {/* Anatomical Step Instructions */}
-        <View style={styles.textContainer}>
-          <Text style={styles.muscleTitle}>{step.muscleGroup}</Text>
-          <Text style={styles.actionPrompt} numberOfLines={3}>
-            {step.actionPrompt}
-          </Text>
-          <View style={styles.cueContainer}>
-            <Text style={styles.cueText}>
-              {isTensing
-                ? "Notice physical tension"
-                : "Notice warmth and softness"}
-            </Text>
-          </View>
-        </View>
+        <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>{renderAnatomySvg()}</Animated.View>
       </View>
+      <Text style={styles.muscleTitle}>{step.muscleGroup}</Text>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    width: width - Theme.spacing.lg * 2,
-    height: 190,
-    borderRadius: 20,
-    backgroundColor: "#0F172A",
-    borderWidth: 2,
-    borderColor: "#7C3AED",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    justifyContent: "space-between",
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
-    overflow: "hidden",
-  },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  badge: {
-    backgroundColor: "rgba(30, 41, 59, 0.85)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "rgba(124, 58, 237, 0.4)",
-  },
-  badgeText: {
-    color: "#C4B5FD",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  phasePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  phaseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 6,
-  },
-  phaseText: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  contentRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    paddingTop: 4,
-  },
-  svgWrapper: {
-    width: 100,
-    height: 140,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-  },
-  textContainer: {
-    flex: 1,
-    paddingLeft: 12,
-    justifyContent: "center",
-  },
-  muscleTitle: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: "#F8FAFC",
-    marginBottom: 4,
-    letterSpacing: 0.2,
-  },
-  actionPrompt: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: "#CBD5E1",
-    marginBottom: 8,
-    fontWeight: "500",
-  },
-  cueContainer: {
-    backgroundColor: "rgba(30, 41, 59, 0.6)",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: "flex-start",
-    borderLeftWidth: 2,
-    borderLeftColor: "#7C3AED",
-  },
-  cueText: {
-    fontSize: 11,
-    color: "#A78BFA",
-    fontWeight: "600",
-  },
+  container: { width: "100%", alignItems: "center", gap: 12, borderRadius: 32, paddingVertical: 20 },
+  halo: { width: 190, height: 190, borderRadius: 95, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  muscleTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 18, color: "#33302D", textAlign: "center" },
 });

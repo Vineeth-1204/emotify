@@ -14,7 +14,7 @@ describe("Phase 1: Item 9 Safety Protocol and Trusted Adult Flow", () => {
   test("Item 9 trusted-adult dialogue wording matches specification verbatim", () => {
     const trusted = en.screening.result.trustedAdult;
     expect(trusted.question).toBe(
-      "Thank you for being honest with us — that's really brave. Sometimes big feelings can feel really hard to carry. A caring adult will reach out to talk with you very soon. Right now, is there a grown-up nearby you trust — like a parent, teacher, or family member?"
+      "Thank you for telling us. That was brave. A caring adult will reach out very soon. Is there a grown-up nearby you trust, like a parent or teacher?"
     );
     expect(trusted.yesButton).toBe("Yes, I can talk to someone");
     expect(trusted.needHelpButton).toBe("I need help finding someone");

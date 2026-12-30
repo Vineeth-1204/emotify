@@ -1,4 +1,15 @@
 {
+  "intro": {
+    "haveAccount": "पहले से खाता है?",
+    "firstTitle": "शोर भरे दिनों के लिए एक शांत जगह।",
+    "firstText": "कुछ ही सेकंड में बताइए कि आप कैसा महसूस कर रहे हैं।",
+    "secondTitle": "छोटी आदतें, आराम से।",
+    "secondText": "साँस के अभ्यास, डायरी लिखना और कुछ पल सिर्फ़ आपके लिए।",
+    "thirdTitle": "बात करने के लिए कोई साथ है।",
+    "thirdText": "Emoty, आपका AI साथी, जब भी आप बात करना चाहें, मौजूद है।",
+    "next": "आगे",
+    "start": "शुरू करें"
+  },
   "common": {
     "save": "सहेजें",
     "cancel": "रद्द करें",
@@ -27,6 +38,8 @@
     "profile": "प्रोफ़ाइल"
   },
   "auth": {
+    "rememberMe": "मुझे याद रखें",
+    "greeting": "नमस्ते। आपको देखकर अच्छा लगा।",
     "welcomeBack": "वापसी पर स्वागत है",
     "signInSubtitle": "अपनी व्यक्तिगत मानसिक स्वास्थ्य यात्रा जारी रखने के लिए लॉगिन करें",
     "email": "ईमेल पता",
@@ -43,6 +56,7 @@
     "signOutConfirmMessage": "क्या आप वाकई अपने खाते से साइन आउट करना चाहते हैं?"
   },
   "home": {
+    "moodHint": "किसी चेहरे को छुएँ या उँगली सरकाएँ",
     "checkInCompactTitle": "दैनिक चेक-इन",
     "checkInMoodToday": "आज {{mood}}",
     "goalSuggestedCopy": "{{companionName}} ने आज के लिए एक छोटी गतिविधि चुनी है।",
@@ -127,8 +141,8 @@
     "customizeModalTitle": "आपका साथी",
     "customizeModalSubtitle": "अपने साथी का अवतार और नाम चुनें। आप इसे कभी भी बदल सकते हैं।",
     "chooseAvatar": "अवतार चुनें",
-    "avatarGirl": "लड़की (Girl)",
-    "avatarBoy": "लड़का (Boy)",
+    "avatarGirl": "सनी",
+    "avatarBoy": "कोंपल",
     "companionNameLabel": "साथी का नाम",
     "companionNameHelper": "डिफ़ॉल्ट नाम इमोटी (Emoty) है।",
     "renameModalTitle": "अपने साथी का नाम रखें",

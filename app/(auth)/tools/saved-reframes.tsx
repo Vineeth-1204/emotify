@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { DictationButton } from "@/components/ui/DictationButton";
 import { useDictation } from "@/hooks/useDictation";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Modal, KeyboardAvoidingView, Platform, ActivityIndicator, Dimensions } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, Dimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useAppAuth } from "@/utils/auth";
 import { useQuery, useMutation } from "convex/react";
@@ -13,6 +13,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { initialWindowMetrics } from "react-native-safe-area-context";
+import { PopupModal, Sheet, SheetScroll } from "@/components/ui/PopupModal";
 
 const { width } = Dimensions.get('window');
 
@@ -150,8 +152,8 @@ export default function SavedReframesScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <LinearGradient colors={['#F4F3FF', '#E0DBFF']} style={StyleSheet.absoluteFill} />
+    <View style={[styles.container, { paddingBottom: initialWindowMetrics?.insets.bottom ?? 0 }]}>
+      <LinearGradient colors={['#F7F4F2', '#F7F4F2']} style={StyleSheet.absoluteFill} />
 
       <View style={[styles.header, { paddingTop: Math.max(30, insets.top) }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
@@ -192,7 +194,7 @@ export default function SavedReframesScreen() {
       </View>
 
       {/* List */}
-      <ScrollView 
+      <ScrollView bounces={false} overScrollMode="never" 
         contentContainerStyle={[styles.listContainer, { paddingBottom: Math.max(20, insets.bottom + 20) }]}
         showsVerticalScrollIndicator={false}
       >
@@ -335,9 +337,9 @@ export default function SavedReframesScreen() {
       </ScrollView>
 
       {/* VIEW DETAILS MODAL */}
-      <Modal visible={isViewModalVisible} animationType="slide" transparent>
+      <PopupModal visible={isViewModalVisible} onRequestClose={() => setIsViewModalVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <Sheet style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Reframe Details</Text>
               <TouchableOpacity onPress={() => setIsViewModalVisible(false)} style={styles.modalCloseBtn}>
@@ -346,7 +348,7 @@ export default function SavedReframesScreen() {
             </View>
 
             {selectedLog && (
-              <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+              <SheetScroll bounces={false} overScrollMode="never" style={styles.modalScroll} showsVerticalScrollIndicator={false}>
                 <View style={styles.detailSection}>
                   <Text style={styles.detailLabel}>Situation</Text>
                   <Text style={styles.detailValText}>{selectedLog.situation_text}</Text>
@@ -387,7 +389,7 @@ export default function SavedReframesScreen() {
                     })}
                   </View>
                 )}
-              </ScrollView>
+              </SheetScroll>
             )}
             
             <Button 
@@ -395,17 +397,17 @@ export default function SavedReframesScreen() {
               onPress={() => setIsViewModalVisible(false)} 
               style={styles.actionBtn} 
             />
-          </View>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* EDIT MODAL */}
-      <Modal visible={isEditModalVisible} animationType="slide" transparent>
+      <PopupModal visible={isEditModalVisible} onRequestClose={() => setIsEditModalVisible(false)}>
         <KeyboardAvoidingView
           style={styles.modalOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
         >
-          <View style={styles.modalContent}>
+          <Sheet style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Edit Reframe</Text>
               <TouchableOpacity onPress={() => setIsEditModalVisible(false)} style={styles.modalCloseBtn}>
@@ -413,7 +415,7 @@ export default function SavedReframesScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
+            <SheetScroll bounces={false} overScrollMode="never" style={styles.modalScroll} keyboardShouldPersistTaps="handled">
               <View style={styles.detailSection}>
                 <Text style={styles.detailLabel}>Original Thought</Text>
                 <Text style={styles.editOriginalThought}>"{selectedLog?.thought_original}"</Text>
@@ -433,7 +435,7 @@ export default function SavedReframesScreen() {
                 />
                 <DictationButton dictation={dictation} field="editReframe" value={editText} onChangeText={setEditText} />
               </View>
-            </ScrollView>
+            </SheetScroll>
 
             <View style={styles.navRow}>
               <Button 
@@ -451,9 +453,9 @@ export default function SavedReframesScreen() {
                 style={styles.halfBtn} 
               />
             </View>
-          </View>
+          </Sheet>
         </KeyboardAvoidingView>
-      </Modal>
+      </PopupModal>
 
     </View>
   );
@@ -467,7 +469,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F4F3FF',
+    backgroundColor: '#F7F4F2',
   },
   header: {
     flexDirection: 'row',
@@ -551,7 +553,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Theme.spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: '#EBE9FE',
+    borderBottomColor: '#F7F4F2',
     paddingBottom: 8,
   },
   cardDate: {
@@ -610,7 +612,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: '#EBE9FE',
+    borderTopColor: '#F7F4F2',
     paddingTop: Theme.spacing.md,
     marginTop: Theme.spacing.xs,
   },
@@ -627,7 +629,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.4)',
+
     justifyContent: 'flex-end',
   },
   modalContent: {
@@ -636,15 +638,14 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 32,
     padding: Theme.spacing.xl,
     maxHeight: '85%',
-    ...Theme.shadows.primary,
-  },
+    ...Theme.shadows.primary, paddingBottom: 8 + (initialWindowMetrics?.insets.bottom ?? 0) },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: Theme.spacing.lg,
     borderBottomWidth: 1,
-    borderBottomColor: '#EBE9FE',
+    borderBottomColor: '#F7F4F2',
     paddingBottom: Theme.spacing.sm,
   },
   modalTitle: {
@@ -680,7 +681,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     backgroundColor: '#F3F0FF',
     borderWidth: 1,
-    borderColor: '#EBE9FE',
+    borderColor: '#F7F4F2',
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 6,

@@ -78,7 +78,7 @@ export const PlantProgress: React.FC<{ stage: 'seed' | 'sprout' | 'plant' | 'gar
         <Circle cx="24" cy="14" r="5" fill="#F472B6" />
         <Circle cx="24" cy="14" r="2.5" fill="#FDE047" />
         <Circle cx="19" cy="22" r="4" fill="#60A5FA" />
-        <Circle cx="29" cy="20" r="4" fill="#A78BFA" />
+        <Circle cx="29" cy="20" r="4" fill="#9A7A64" />
       </G>
     )}
   </Svg>
@@ -107,12 +107,12 @@ export const ShieldSafetyIcon: React.FC<IconProps> = ({
 // Counsellor Badge Icon
 export const CounsellorBadgeIcon: React.FC<IconProps> = ({
   size = 28,
-  color = '#4F46E5',
+  color = '#33302D',
   style,
   accessibilityLabel = 'Counsellor support'
 }) => (
   <Svg width={size} height={size} viewBox="0 0 48 48" style={style} accessibilityLabel={accessibilityLabel}>
-    <Circle cx="24" cy="24" r="20" fill="#EEF2FF" stroke={color} strokeWidth="2.5" />
+    <Circle cx="24" cy="24" r="20" fill="#F1ECE9" stroke={color} strokeWidth="2.5" />
     <Circle cx="24" cy="18" r="5" fill={color} />
     <Path d="M14 34C14 28 18 26 24 26C30 26 34 28 34 34" stroke={color} strokeWidth="3" strokeLinecap="round" fill="none" />
     <Path d="M30 14L36 20" stroke="#10B981" strokeWidth="2" strokeLinecap="round" />
@@ -135,12 +135,12 @@ export const SuccessBadgeIcon: React.FC<IconProps> = ({
 // Reminder Icon (gentle timer / notification)
 export const ReminderIcon: React.FC<IconProps> = ({
   size = 28,
-  color = '#64748B',
+  color = '#736B66',
   style,
   accessibilityLabel = 'Reminder'
 }) => (
   <Svg width={size} height={size} viewBox="0 0 48 48" style={style} accessibilityLabel={accessibilityLabel}>
-    <Circle cx="24" cy="24" r="20" fill="#F8FAFC" stroke={color} strokeWidth="2.5" />
+    <Circle cx="24" cy="24" r="20" fill="#FBF9F8" stroke={color} strokeWidth="2.5" />
     <Circle cx="24" cy="24" r="14" fill="none" stroke={color} strokeWidth="2.5" />
     <Path d="M24 16V24L29 27" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
@@ -149,14 +149,14 @@ export const ReminderIcon: React.FC<IconProps> = ({
 // Empty State Icon (peaceful zen stone cairn)
 export const EmptyStateIcon: React.FC<IconProps> = ({
   size = 48,
-  color = '#94A3B8',
+  color = '#A39B95',
   style,
   accessibilityLabel = 'Empty state'
 }) => (
   <Svg width={size} height={size} viewBox="0 0 48 48" style={style} accessibilityLabel={accessibilityLabel}>
-    <Ellipse cx="24" cy="38" rx="14" ry="5" fill="#E2E8F0" stroke={color} strokeWidth="2" />
-    <Ellipse cx="24" cy="29" rx="10" ry="4" fill="#CBD5E1" stroke={color} strokeWidth="2" />
-    <Ellipse cx="24" cy="21" rx="7" ry="3" fill="#94A3B8" stroke={color} strokeWidth="2" />
-    <Circle cx="24" cy="14" r="3" fill="#64748B" />
+    <Ellipse cx="24" cy="38" rx="14" ry="5" fill="#E8E1DD" stroke={color} strokeWidth="2" />
+    <Ellipse cx="24" cy="29" rx="10" ry="4" fill="#D6CFCB" stroke={color} strokeWidth="2" />
+    <Ellipse cx="24" cy="21" rx="7" ry="3" fill="#A39B95" stroke={color} strokeWidth="2" />
+    <Circle cx="24" cy="14" r="3" fill="#736B66" />
   </Svg>
 );

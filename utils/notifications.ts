@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
+import { isRunningInExpoGo } from "expo";
 import * as SecureStore from "expo-secure-store";
 import { describeError, type PermissionDetails } from "../common/pushRegistration";
 
@@ -25,6 +26,9 @@ Notifications.setNotificationHandler({
     shouldSetBadge: false,
   }),
 });
+
+/** Expo Go on Android has no remote push and throws if you ask for it; web has none here either. */
+export const PUSH_UNAVAILABLE = Platform.OS === "web" || (Platform.OS === "android" && isRunningInExpoGo());
 
 /** Android channels. The server's channelId must be one of these. */
 export const NOTIFICATION_CHANNELS = {

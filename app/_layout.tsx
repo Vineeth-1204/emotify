@@ -2,13 +2,13 @@ import { Slot, useRouter, useSegments } from "expo-router";
 import { ConvexProviderWithAuth, ConvexReactClient, useQuery } from "convex/react";
 import { useFonts } from "expo-font";
 import {
-  DMSans_400Regular,
-  DMSans_500Medium,
-  DMSans_700Bold,
-} from "@expo-google-fonts/dm-sans";
+  Urbanist_500Medium,
+  Urbanist_600SemiBold,
+  Urbanist_800ExtraBold,
+} from "@expo-google-fonts/urbanist";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
-import { View, ActivityIndicator } from "react-native";
+import { View, ActivityIndicator, Platform } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { AuthProvider, useAppAuth } from "@/utils/auth";
 import { api } from "@/convex/_generated/api";
@@ -18,6 +18,13 @@ import { MoodThemeProvider } from "@/context/MoodThemeContext";
 import { AvatarProvider } from "@/context/AvatarContext";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { VoiceProvider } from "@/context/VoiceContext";
+
+// Web has no `bounces` prop: stop the rubber-band at the ends of the page and of lists
+if (Platform.OS === "web" && typeof document !== "undefined") {
+  const style = document.createElement("style");
+  style.textContent = "* { overscroll-behavior: none; }";
+  document.head.appendChild(style);
+}
 
 SplashScreen.preventAutoHideAsync();
 
@@ -49,9 +56,9 @@ function InitialLayout() {
   usePushNotifications();
 
   const [fontsLoaded] = useFonts({
-    DMSans_400Regular,
-    DMSans_500Medium,
-    DMSans_700Bold,
+    Urbanist_500Medium,
+    Urbanist_600SemiBold,
+    Urbanist_800ExtraBold,
   });
 
   useEffect(() => {
@@ -81,15 +88,15 @@ function InitialLayout() {
 
   if (authLoading || !fontsLoaded) {
     return (
-      <View style={{ flex: 1, backgroundColor: "#0F0F1A", justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large" color="#6366F1" />
+      <View style={{ flex: 1, backgroundColor: "#F7F4F2", justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator size="large" color="#33302D" />
       </View>
     );
   }
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Slot />
       {/* Test builds: one-time notice with what "beta" means and the crisis numbers. */}
       <BetaNotice />

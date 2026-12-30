@@ -65,12 +65,12 @@ export const HydrationIcon: React.FC<IconProps> = ({
 // Stretching: Flexible dynamic figure arc
 export const StretchingIcon: React.FC<IconProps> = ({
   size = 28,
-  color = '#8B5CF6',
+  color = '#6B4C38',
   style,
   accessibilityLabel = 'Stretching'
 }) => (
   <Svg width={size} height={size} viewBox="0 0 48 48" style={style} accessibilityLabel={accessibilityLabel}>
-    <Circle cx="24" cy="24" r="20" fill="#FAF5FF" stroke={color} strokeWidth="2.5" />
+    <Circle cx="24" cy="24" r="20" fill="#FBF9F8" stroke={color} strokeWidth="2.5" />
     {/* Head */}
     <Circle cx="24" cy="15" r="3.5" fill={color} />
     {/* Spine stretch arc */}
@@ -147,13 +147,13 @@ export const TalkingIcon: React.FC<IconProps> = ({
 // Study: Open textbook with calm bookmark
 export const StudyIcon: React.FC<IconProps> = ({
   size = 28,
-  color = '#6366F1',
+  color = '#33302D',
   style,
   accessibilityLabel = 'Study balance'
 }) => (
   <Svg width={size} height={size} viewBox="0 0 48 48" style={style} accessibilityLabel={accessibilityLabel}>
-    <Circle cx="24" cy="24" r="20" fill="#EEF2FF" stroke={color} strokeWidth="2.5" />
-    <Path d="M24 18C21 16 16 16 14 17V33C16 32 21 32 24 34C27 32 32 32 34 33V17C32 16 27 16 24 18Z" fill="#E0E7FF" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
+    <Circle cx="24" cy="24" r="20" fill="#F1ECE9" stroke={color} strokeWidth="2.5" />
+    <Path d="M24 18C21 16 16 16 14 17V33C16 32 21 32 24 34C27 32 32 32 34 33V17C32 16 27 16 24 18Z" fill="#E5EAD7" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
     <Path d="M24 18V34" stroke={color} strokeWidth="2.5" strokeLinecap="round" />
   </Svg>
 );
@@ -161,15 +161,15 @@ export const StudyIcon: React.FC<IconProps> = ({
 // Sleep: Crescent moon and soft night stars
 export const SleepIcon: React.FC<IconProps> = ({
   size = 28,
-  color = '#475569',
+  color = '#5F4A3C',
   style,
   accessibilityLabel = 'Sleep and recovery'
 }) => (
   <Svg width={size} height={size} viewBox="0 0 48 48" style={style} accessibilityLabel={accessibilityLabel}>
-    <Circle cx="24" cy="24" r="20" fill="#F1F5F9" stroke={color} strokeWidth="2.5" />
+    <Circle cx="24" cy="24" r="20" fill="#F1ECE9" stroke={color} strokeWidth="2.5" />
     <Path
       d="M27 15C20 16 16 22 17 29C18 34 22 37 27 37C22 37 18 33 18 28C18 21 23 16 27 15Z"
-      fill="#E2E8F0"
+      fill="#E8E1DD"
       stroke={color}
       strokeWidth="2.5"
       strokeLinejoin="round"

@@ -114,8 +114,8 @@ export const AngryIcon: React.FC<IconProps> = ({
 // E06 - Embarrassed / Ashamed: Blushing cheeks, looking down
 export const EmbarrassedIcon: React.FC<IconProps> = ({
   size = 32,
-  color = '#A855F7',
-  fillColor = '#FAF5FF',
+  color = '#6B4C38',
+  fillColor = '#FBF9F8',
   style,
   accessibilityLabel = 'Embarrassed or self-conscious emotion'
 }) => (
@@ -135,8 +135,8 @@ export const EmbarrassedIcon: React.FC<IconProps> = ({
 // E07 - Guilty / Regretful: Downturned brow, inward reflective expression
 export const GuiltyIcon: React.FC<IconProps> = ({
   size = 32,
-  color = '#6366F1',
-  fillColor = '#EEF2FF',
+  color = '#33302D',
+  fillColor = '#F1ECE9',
   style,
   accessibilityLabel = 'Guilty or regretful emotion'
 }) => (
@@ -156,8 +156,8 @@ export const GuiltyIcon: React.FC<IconProps> = ({
 // E08 - Tired / Drained: Heavy resting eyelids, quiet resting mouth
 export const TiredIcon: React.FC<IconProps> = ({
   size = 32,
-  color = '#64748B',
-  fillColor = '#F8FAFC',
+  color = '#736B66',
+  fillColor = '#FBF9F8',
   style,
   accessibilityLabel = 'Tired or drained emotion'
 }) => (

@@ -9,11 +9,11 @@ export const Theme = {
     hero: 48,
   },
   borderRadius: {
-    sm: 12,
+    sm: 8,
     md: 16,
     lg: 24, // Standard card radius
-    xl: 28, // Large card radius
-    xxl: 32,
+    xl: 14, // Buttons
+    xxl: 22, // Sheets
     full: 999,
   },
   fontSize: {
@@ -26,38 +26,38 @@ export const Theme = {
     hero: 40,
   },
   fontFamily: {
-    regular: 'DMSans_400Regular',
-    medium: 'DMSans_500Medium',
-    bold: 'DMSans_700Bold',
+    regular: 'Urbanist_500Medium',
+    medium: 'Urbanist_600SemiBold',
+    bold: 'Urbanist_800ExtraBold',
   },
   shadows: {
     primary: {
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.12,
-      shadowRadius: 30,
-      elevation: 12,
+      shadowColor: "#3B2416",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.07,
+      shadowRadius: 16,
+      elevation: 3,
     },
     secondary: {
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.08,
-      shadowRadius: 20,
-      elevation: 8,
-    },
-    tertiary: {
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 4 },
+      shadowColor: "#3B2416",
+      shadowOffset: { width: 0, height: 3 },
       shadowOpacity: 0.05,
       shadowRadius: 10,
-      elevation: 4,
+      elevation: 2,
+    },
+    tertiary: {
+      shadowColor: "#3B2416",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 4,
+      elevation: 1,
     },
     premium: {
-      shadowColor: "#7C5CFF",
-      shadowOffset: { width: 0, height: 0 },
-      shadowOpacity: 0.3,
-      shadowRadius: 40,
-      elevation: 10,
+      shadowColor: "#3B2416",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 12,
+      elevation: 2,
     }
   }
 };

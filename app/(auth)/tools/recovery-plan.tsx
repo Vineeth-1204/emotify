@@ -13,11 +13,13 @@ import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalmPointToken } from "@/components/svg/system";
 import { getLocalDateString } from "@/utils/date";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
 
 const { width } = Dimensions.get("window");
 
 export default function RecoveryPlanScreen() {
   const router = useRouter();
+  const bars = useSystemBarShade();
   const insets = useSafeAreaInsets();
   const { sessionId, returnTo } = useLocalSearchParams();
   // Opened from a reframe the guided check-in started: hand back to its "How do you feel now?" step
@@ -118,7 +120,7 @@ export default function RecoveryPlanScreen() {
   if (loading || session === undefined) {
     return (
       <View style={styles.loadingContainer}>
-        <LinearGradient colors={["#F5F3FF", "#EBE9FE"]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={["#F7F4F2", "#F7F4F2"]} style={StyleSheet.absoluteFill} />
         <ActivityIndicator size="large" color={Colors.primary} />
         <Text style={styles.loadingText}>Recovery coach is tailoring 4 personalized micro-goals for you...</Text>
       </View>
@@ -129,8 +131,8 @@ export default function RecoveryPlanScreen() {
   if (showSuccess) {
     return (
       <View style={styles.successContainer}>
-        <LinearGradient colors={["#EEF2F6", "#E3E9F1"]} style={StyleSheet.absoluteFill} />
-        <ScrollView contentContainerStyle={[styles.successContent, { paddingTop: insets.top + 30, paddingBottom: insets.bottom + 20 }]}>
+        <LinearGradient colors={["#F1ECE9", "#F1ECE9"]} style={StyleSheet.absoluteFill} />
+        <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" contentContainerStyle={[styles.successContent, { paddingTop: insets.top + 30, paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.successIconWrapper}>
             <Ionicons name="sparkles" size={60} color="#F59E0B" />
           </View>
@@ -195,15 +197,16 @@ export default function RecoveryPlanScreen() {
             />
           </View>
         </ScrollView>
+        {bars.shade("#F1ECE9")}
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#F3F2FF", "#EBE6FE"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={["#F7F4F2", "#F7F4F2"]} style={StyleSheet.absoluteFill} />
 
-      <ScrollView
+      <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never"
         contentContainerStyle={[
           styles.scrollContent,
           {
@@ -248,7 +251,7 @@ export default function RecoveryPlanScreen() {
                     {isSelected ? (
                       <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
                     ) : (
-                      <Ionicons name="ellipse-outline" size={24} color="#94A3B8" />
+                      <Ionicons name="ellipse-outline" size={24} color="#A39B95" />
                     )}
                   </View>
                 </View>
@@ -259,15 +262,15 @@ export default function RecoveryPlanScreen() {
                 {/* Metadata Row */}
                 <View style={styles.metaRow}>
                   <View style={styles.metaItem}>
-                    <Ionicons name="time-outline" size={14} color="#64748B" />
+                    <Ionicons name="time-outline" size={14} color="#736B66" />
                     <Text style={styles.metaText}>{item.estimatedMinutes || 5} mins</Text>
                   </View>
                   <View style={styles.metaItem}>
-                    <Ionicons name="analytics-outline" size={14} color="#64748B" />
+                    <Ionicons name="analytics-outline" size={14} color="#736B66" />
                     <Text style={styles.metaText}>{item.difficulty}</Text>
                   </View>
                   <View style={styles.metaItem}>
-                    <Ionicons name="gift-outline" size={14} color="#64748B" />
+                    <Ionicons name="gift-outline" size={14} color="#736B66" />
                     <Text style={styles.metaText}>+{item.points || 25} XP</Text>
                   </View>
                 </View>
@@ -275,8 +278,8 @@ export default function RecoveryPlanScreen() {
                 {/* AI Rationale box */}
                 <View style={[styles.rationaleBox, isSelected && styles.rationaleBoxSelected]}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                    <Ionicons name="bulb-outline" size={14} color={isSelected ? "#6D28D9" : "#64748B"} />
-                    <Text style={[styles.rationaleText, isSelected && { color: "#6D28D9" }]}>
+                    <Ionicons name="bulb-outline" size={14} color={isSelected ? "#362215" : "#736B66"} />
+                    <Text style={[styles.rationaleText, isSelected && { color: "#362215" }]}>
                       {item.aiReason || `Targeting ${item.targetEmotion} / ${item.targetBehaviour}`}
                     </Text>
                   </View>
@@ -295,11 +298,12 @@ export default function RecoveryPlanScreen() {
               title={selectedGoals.length === 2 ? "Add Selected Goals to My Checklist" : `Select ${2 - selectedGoals.length} more goal(s)`}
               onPress={handleSaveChecklist}
               disabled={selectedGoals.length !== 2}
-              style={[styles.actionBtn, selectedGoals.length !== 2 && { backgroundColor: "#94A3B8", opacity: 0.6 }]}
+              style={[styles.actionBtn, selectedGoals.length !== 2 && { backgroundColor: "#A39B95", opacity: 0.6 }]}
             />
           )}
         </View>
       </ScrollView>
+      {bars.shade("#F7F4F2")}
     </View>
   );
 }
@@ -321,7 +325,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     fontSize: 16,
     fontFamily: Theme.fontFamily.medium,
-    color: "#6D28D9",
+    color: "#362215",
     textAlign: "center",
     lineHeight: 22,
   },
@@ -351,7 +355,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -379,7 +383,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F1ECE9",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -389,7 +393,7 @@ const styles = StyleSheet.create({
   categoryText: {
     fontSize: 11,
     fontFamily: Theme.fontFamily.bold,
-    color: "#64748B",
+    color: "#736B66",
     letterSpacing: 0.5,
   },
   selectionIndicator: {
@@ -424,23 +428,23 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 12,
     fontFamily: Theme.fontFamily.medium,
-    color: "#64748B",
+    color: "#736B66",
   },
   rationaleBox: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderRadius: 8,
     padding: 10,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: "#F1ECE9",
   },
   rationaleBoxSelected: {
-    backgroundColor: "#EEF2F6",
-    borderColor: "#E2E8F0",
+    backgroundColor: "#F1ECE9",
+    borderColor: "#E8E1DD",
   },
   rationaleText: {
     fontSize: 13,
     fontFamily: Theme.fontFamily.medium,
-    color: "#64748B",
+    color: "#736B66",
     lineHeight: 16,
   },
   saveActionBox: {
@@ -507,12 +511,12 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   summaryCardHeader: {
     fontSize: 11,
     fontFamily: Theme.fontFamily.bold,
-    color: "#94A3B8",
+    color: "#A39B95",
     letterSpacing: 1.0,
     marginBottom: 12,
   },
@@ -535,7 +539,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     marginBottom: 30,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   rewardSubCard: {
     flex: 1,
@@ -553,12 +557,12 @@ const styles = StyleSheet.create({
   rewardLbl: {
     fontSize: 12,
     fontFamily: Theme.fontFamily.medium,
-    color: "#64748B",
+    color: "#736B66",
     marginTop: 2,
   },
   verticalDivider: {
     width: 1,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#E8E1DD",
   },
   successActionContainer: {
     width: "100%",

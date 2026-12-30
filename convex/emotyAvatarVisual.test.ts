@@ -44,16 +44,11 @@ describe("AI-3 Step 6B: Avatar Visual Replacement (AVATAR-VISUAL-01 to AVATAR-VI
     expect(fs.readFileSync(avatarComponentPath, "utf-8")).toContain("from './emotyAvatarConfig'");
   });
 
-  test("AVATAR-VISUAL-02: EmotyAvatar renders the new character asset via Image component", () => {
+  test("AVATAR-VISUAL-02: EmotyAvatar renders the drawn character for each choice", () => {
     const componentCode = fs.readFileSync(avatarComponentPath, "utf-8");
 
-    // Must use React Native Image component with cover resizeMode
-    expect(componentCode).toContain("<Image");
-    // Character artwork comes from the per-gender registry; the canonical character is the male entry
-    expect(componentCode).toContain("source={imageSource}");
-    expect(fs.readFileSync(avatarConfigPath, "utf-8")).toMatch(/boy: \{ riveAsset: [^,]+, fallbackAsset: CANONICAL_EMOTY_BOY_AVATAR \}/);
+    expect(componentCode).toContain("kind={effectiveGender === 'girl' ? 'sun' : 'sprout'}");
     expect(componentCode).toContain("getEmotyCharacter(effectiveGender)");
-    expect(componentCode).toContain('resizeMode="cover"');
     // Must NOT contain old SVG human face geometry
     expect(componentCode).not.toContain("hairHighlight: hairGirlHighlight");
     expect(componentCode).not.toContain('d="M43 47 C46 51 54 51 57 47"');
@@ -228,11 +223,9 @@ describe("AI-3 Step 6B: Avatar Visual Replacement (AVATAR-VISUAL-01 to AVATAR-VI
 
   test("AVATAR-VISUAL-10: Avatar visual failure does not break conversation logic or become a SPOF", () => {
     const componentCode = fs.readFileSync(avatarComponentPath, "utf-8");
-    // Checks for imageError state and fallbackContainer
-    expect(componentCode).toContain("imageError");
-    expect(componentCode).toContain("setImageError(true)");
-    expect(componentCode).toContain("fallbackContainer");
-    expect(componentCode).toContain("fallbackInitial");
+    // The character is drawn in code, so there is no image download or decode that can fail
+    expect(componentCode).not.toContain("<Image");
+    expect(componentCode).toContain("{!riveReady && <Buddy");
   });
 
   // =========================================================================
@@ -424,10 +417,8 @@ describe("AI-3 Step 6C: Avatar Hero Refinement (HERO-01 to HERO-08)", () => {
     }
   });
 
-  test("HERO-08: Fallback behavior remains intact for lg/xl hero rendering on image error", () => {
-    expect(componentCode).toContain("imageError");
-    expect(componentCode).toContain("fallbackContainer");
-    expect(componentCode).toContain("fallbackInitial");
+  test("HERO-08: The drawn character fills lg/xl hero rendering", () => {
+    expect(componentCode).toContain("size={innerSize}");
     expect(componentCode).toContain("width: innerSize");
     expect(componentCode).toContain("height: innerSize");
   });
@@ -453,7 +444,6 @@ describe("Emoty feels alive without demanding attention", () => {
   });
 
   test("expression frames are optional and blinking only runs when a blink frame exists", () => {
-    expect(componentCode).toContain("character.expressions?.[state] ?? character.fallbackAsset");
     expect(componentCode).toContain("if (!character.blink || reduceMotion) return;");
   });
 
@@ -535,7 +525,7 @@ describe("Rive companion character integration", () => {
   test("the illustration stays as the loading and failure fallback", () => {
     expect(nativeRenderer).toContain("onError={fail}");
     expect(nativeRenderer).toContain("callbacks.current.onUnavailable()");
-    expect(componentCode).toContain("{!riveReady && !imageError && (");
+    expect(componentCode).toContain("{!riveReady && <Buddy");
     expect(componentCode).toContain("opacity: riveReady ? 1 : 0");
     expect(componentCode).toContain("reducedMotion={reduceMotion}");
     expect(componentCode).toContain("if (reduceMotion || riveReady) {");

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { DictationButton } from "@/components/ui/DictationButton";
 import { useDictation } from "@/hooks/useDictation";
 import { CRISIS_RESOURCES, HELPLINE_DIAL_URL } from "@/common/crisisResources";
+import { initialWindowMetrics } from "react-native-safe-area-context";
 
 const CATEGORIES = [
   { id: "bug", icon: "bug-outline" },
@@ -67,7 +68,7 @@ export default function FeedbackScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.container, { backgroundColor: colors.background }, { paddingBottom: initialWindowMetrics?.insets.bottom ?? 0 }]}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
             <Ionicons name="arrow-back" size={24} color={colors.text} />
@@ -77,7 +78,7 @@ export default function FeedbackScreen() {
           </Text>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={[styles.intro, { color: colors.textSecondary }]}>{t("feedback.intro")}</Text>
 
           <Text style={[styles.label, { color: colors.text }]}>{t("feedback.categoryLabel")}</Text>
@@ -90,7 +91,7 @@ export default function FeedbackScreen() {
                   onPress={() => setCategory(c.id)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
-                  style={[styles.chip, { borderColor: selected ? colors.primary : "#E2E8F0", backgroundColor: selected ? colors.primary + "14" : colors.surface }]}
+                  style={[styles.chip, { borderColor: selected ? colors.primary : "#E8E1DD", backgroundColor: selected ? colors.primary + "14" : colors.surface }]}
                 >
                   <Ionicons name={c.icon as any} size={16} color={selected ? colors.primary : colors.textSecondary} />
                   <Text style={[styles.chipText, { color: selected ? colors.primary : colors.text }]}>{t(`feedback.category.${c.id}`)}</Text>
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
   chipText: { fontFamily: Theme.fontFamily.medium, fontSize: 13 },
-  textArea: { minHeight: 140, borderRadius: 14, borderWidth: 1, borderColor: "#E2E8F0", padding: 12, fontFamily: Theme.fontFamily.medium, fontSize: 15 },
-  input: { borderRadius: 14, borderWidth: 1, borderColor: "#E2E8F0", padding: 12, fontFamily: Theme.fontFamily.medium, fontSize: 15 },
+  textArea: { minHeight: 140, borderRadius: 14, borderWidth: 1, borderColor: "#E8E1DD", padding: 12, fontFamily: Theme.fontFamily.medium, fontSize: 15 },
+  input: { borderRadius: 14, borderWidth: 1, borderColor: "#E8E1DD", padding: 12, fontFamily: Theme.fontFamily.medium, fontSize: 15 },
   note: { fontFamily: Theme.fontFamily.medium, fontSize: 12, lineHeight: 18, marginTop: 6 },
 });

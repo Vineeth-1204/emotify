@@ -1,13 +1,15 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useAppAuth } from "@/utils/auth";
 import { useMutation, useQuery, useConvexAuth } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
-import { Button } from "@/components/ui/Button";
+import { Buddy } from "@/components/svg/Buddy";
+import { OnboardingShell, ONBOARDING as C, Card, Field } from "@/components/ui/OnboardingShell";
+import { useAccount } from "@/utils/useAccount";
+
+const YEARS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "Postgraduate"];
 
 export default function DemographicsScreen() {
   const router = useRouter();
@@ -20,7 +22,7 @@ export default function DemographicsScreen() {
     emergencyPhone: string;
   }>();
 
-  const appUser = useQuery(api.users.getByClerkId, isReady ? {
+  const appUser = useAccount(isReady ? {
     clerkId: user!.id,
   } : "skip");
 
@@ -80,156 +82,76 @@ export default function DemographicsScreen() {
     }
   }
 
-  const insets = useSafeAreaInsets();
-
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: Colors.background }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <OnboardingShell
+      step={4}
+      decor="right"
+      title="Tell us about you"
+      subtitle="Your profile details help us tailor support and resources for your campus journey."
+      button={{ title: "Complete & Continue to Screening", onPress: handleSubmit, loading, disabled: !isValid }}
     >
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(20, insets.top),
-            paddingBottom: Math.max(20, insets.bottom + 20),
-          }
-        ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-      <Text style={styles.step}>Step 3 of 3</Text>
-      <Text style={styles.title}>Tell us about you</Text>
-      <Text style={styles.subtitle}>
-        Your profile details help us tailor support and resources for your campus journey.
-      </Text>
+      {/* Your student card, filling in as you type */}
+      <View style={styles.preview} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={styles.peek}>
+          <Buddy kind="sprout" size={80} />
+        </View>
+        <View style={styles.avatar}>
+          <Text style={styles.initial}>{(alias.trim() || assignedName).charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={styles.who}>
+          <Text style={styles.previewName} numberOfLines={1}>{alias.trim() || assignedName}</Text>
+          <Text style={styles.previewLine} numberOfLines={1}>{department.trim() || "Your department"}{year.trim() ? `, ${year.trim()}` : ""}</Text>
+          <Text style={styles.previewLine} numberOfLines={1}>{campus.trim() || "Your campus"}</Text>
+        </View>
+      </View>
 
-      <View style={styles.form}>
-        <Text style={styles.label}>Preferred Name / Alias (Optional)</Text>
-        <TextInput
-          style={styles.input}
-          value={alias}
-          onChangeText={setAlias}
-          placeholder={assignedName}
-          placeholderTextColor={Colors.textMuted}
-        />
+      <Card>
+        <Field first icon="person-outline" label="Preferred Name / Alias (Optional)" value={alias} onChangeText={setAlias} placeholder={assignedName} />
+        <Field icon="calendar-outline" label="Age *" value={age} onChangeText={setAge} placeholder="e.g. 20" keyboardType="number-pad" maxLength={3} />
+      </Card>
+      <Card style={styles.college}>
+        <Field first accent="#4B4490" icon="business-outline" label="Campus / College *" value={campus} onChangeText={setCampus} placeholder="e.g. Main Campus" />
+        <Field accent="#4B4490" icon="book-outline" label="Department / Major *" value={department} onChangeText={setDepartment} placeholder="e.g. Computer Science" />
+      </Card>
 
-        <Text style={styles.label}>Age *</Text>
-        <TextInput
-          style={styles.input}
-          value={age}
-          onChangeText={setAge}
-          placeholder="e.g. 20"
-          placeholderTextColor={Colors.textMuted}
-          keyboardType="number-pad"
-          maxLength={3}
-        />
-
-        <Text style={styles.label}>Campus / College *</Text>
-        <TextInput
-          style={styles.input}
-          value={campus}
-          onChangeText={setCampus}
-          placeholder="e.g. Main Campus"
-          placeholderTextColor={Colors.textMuted}
-        />
-
-        <Text style={styles.label}>Department / Major *</Text>
-        <TextInput
-          style={styles.input}
-          value={department}
-          onChangeText={setDepartment}
-          placeholder="e.g. Computer Science"
-          placeholderTextColor={Colors.textMuted}
-        />
-
-        <Text style={styles.label}>Year of Study (Optional)</Text>
-        <TextInput
-          style={styles.input}
-          value={year}
-          onChangeText={setYear}
-          placeholder="e.g. 2nd Year or 2024"
-          placeholderTextColor={Colors.textMuted}
-        />
+      {/* A tap is quicker than typing; tap again to clear, since it's optional */}
+      <Text style={styles.yearLabel}>Year of Study (Optional)</Text>
+      <View style={styles.years}>
+        {YEARS.map((y) => {
+          const selected = year === y;
+          return (
+            <TouchableOpacity
+              key={y}
+              style={[styles.year, selected && styles.yearOn]}
+              onPress={() => setYear(selected ? "" : y)}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+            >
+              <Text style={[styles.yearText, selected && styles.yearTextOn]}>{y}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <Button
-        title="Complete & Continue to Screening"
-        onPress={handleSubmit}
-        loading={loading}
-        disabled={!isValid}
-        size="lg"
-        style={{ marginTop: Theme.spacing.xl }}
-      />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </OnboardingShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Theme.spacing.xl, paddingTop: 60 },
-  step: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: Theme.fontSize.xs,
-    color: Colors.primary,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-    marginBottom: Theme.spacing.sm,
-  },
-  title: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.xxl,
-    color: Colors.text,
-    marginBottom: Theme.spacing.xs,
-  },
-  subtitle: {
-    fontFamily: Theme.fontFamily.regular,
-    fontSize: Theme.fontSize.md,
-    color: Colors.textSecondary,
-    lineHeight: 22,
-    marginBottom: Theme.spacing.xl,
-  },
-  form: { gap: Theme.spacing.xs },
-  label: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: Theme.fontSize.sm,
-    color: Colors.textSecondary,
-    marginTop: Theme.spacing.md,
-    marginBottom: Theme.spacing.xs,
-  },
-  input: {
-    backgroundColor: Colors.surface,
-    borderRadius: Theme.borderRadius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: Theme.spacing.md,
-    paddingVertical: 14,
-    fontFamily: Theme.fontFamily.regular,
-    fontSize: Theme.fontSize.md,
-    color: Colors.text,
-  },
-  readOnlyContainer: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: Theme.borderRadius.md,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: Theme.spacing.md,
-    paddingVertical: 14,
-  },
-  readOnlyText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.md,
-    color: Colors.text,
-  },
-  error: {
-    fontFamily: Theme.fontFamily.regular,
-    fontSize: Theme.fontSize.sm,
-    color: Colors.error,
-    marginTop: Theme.spacing.md,
-    textAlign: "center",
-  },
+  preview: { flexDirection: "row", alignItems: "center", gap: 16, marginTop: 16, marginBottom: 16, padding: 20, borderRadius: 32, borderCurve: "continuous", backgroundColor: "#FBF0D6" },
+  peek: { position: "absolute", top: -52, right: 8 },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.charcoal, alignItems: "center", justifyContent: "center" },
+  initial: { fontFamily: Theme.fontFamily.bold, fontSize: 28, color: "#FFFFFF" },
+  who: { flex: 1, minWidth: 0 },
+  previewName: { fontFamily: Theme.fontFamily.bold, fontSize: 20, lineHeight: 26, color: C.ink },
+  previewLine: { fontFamily: Theme.fontFamily.medium, fontSize: 14, lineHeight: 20, color: C.muted },
+  college: { backgroundColor: "#ECEAF8" },
+  yearLabel: { fontFamily: Theme.fontFamily.bold, fontSize: 14, color: C.ink, marginBottom: 8 },
+  years: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  year: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16, borderRadius: 999, backgroundColor: "#FBF0D6" },
+  yearOn: { backgroundColor: C.charcoal },
+  yearText: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: C.ink },
+  yearTextOn: { color: "#FFFFFF" },
+  error: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: "#B91C1C", textAlign: "center" },
 });

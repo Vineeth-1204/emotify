@@ -14,6 +14,7 @@ import {
   requestPushPermission,
   rememberRegisteredToken,
   mobileRouteForPushData,
+  PUSH_UNAVAILABLE,
 } from "@/utils/notifications";
 import { MOBILE_DESTINATION_ROUTES, isNotificationDestination } from "@/common/notificationRoutes";
 import { describeError, parseOfferedAt, permissionDecision, shouldRegister } from "@/common/pushRegistration";
@@ -88,7 +89,7 @@ export function usePushNotifications() {
 
   const runSetup = useCallback(
     async (reason: string, options: { interactive?: boolean; force?: boolean } = {}) => {
-      if (!isAuthenticated || busy.current || Platform.OS === "web") return;
+      if (!isAuthenticated || busy.current || PUSH_UNAVAILABLE) return;
       busy.current = true;
       const platform = Platform.OS;
       const appVersion = Constants.expoConfig?.version;
@@ -172,6 +173,7 @@ export function usePushNotifications() {
 
   // The push token can change (Google Play services refresh): register the new one.
   useEffect(() => {
+    if (PUSH_UNAVAILABLE) return;
     const sub = Notifications.addPushTokenListener(() => void runSetup("token-refresh", { force: true }));
     return () => sub.remove();
   }, [runSetup]);

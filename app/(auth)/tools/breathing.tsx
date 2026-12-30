@@ -8,15 +8,17 @@ import { BreathingPlayer } from "@/components/breathing/BreathingPlayer";
 import { BREATHING_PROTOCOLS } from "@/constants/BreathingProtocols";
 import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
 
 export default function BreathingScreen() {
   const router = useRouter();
+  const bars = useSystemBarShade();
   const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#F4F3FF", "#E0DBFF"]} style={StyleSheet.absoluteFill} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
+      <LinearGradient colors={["#F7F4F2", "#F7F4F2"]} style={StyleSheet.absoluteFill} />
+      <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
           <Ionicons name="chevron-back" size={22} color={Colors.text} />
           <Text style={styles.backText}>Back</Text>
@@ -32,6 +34,7 @@ export default function BreathingScreen() {
           />
         </View>
       </ScrollView>
+      {bars.shade("#F7F4F2")}
     </View>
   );
 }

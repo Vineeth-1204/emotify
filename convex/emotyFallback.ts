@@ -143,14 +143,14 @@ export function buildStructuredFallbackResponse(params: BuildFallbackParams): Em
     if (hadAcademicOrFocusStress) {
       contract = {
         mode: "emotional_support",
-        response: "I completely get it. Don't be too hard on yourself for feeling stuck right now. Just taking it one small piece at a time is enough.",
+        response: "Don't be too hard on yourself for feeling stuck. One small piece is enough.",
         action: { type: "none" },
         avatarState: "supportive",
       };
     } else {
       contract = {
         mode: "emotional_support",
-        response: "I hear you. Take things at your own pace, and let me know if you want to talk through anything specific.",
+        response: "No rush. Tell me whenever you're ready.",
         action: { type: "none" },
         avatarState: "supportive",
       };
@@ -164,7 +164,7 @@ export function buildStructuredFallbackResponse(params: BuildFallbackParams): Em
   ) {
     contract = {
       mode: "emotional_support",
-      response: "I'm really glad talking through it took a little weight off. I'm right here whenever you need a safe space to vent.",
+      response: "Glad it feels a bit lighter.",
       action: { type: "none" },
       avatarState: "calm",
     };
@@ -262,35 +262,35 @@ export function buildStructuredFallbackResponse(params: BuildFallbackParams): Em
   } else if (/\b(midterm|midterms|exam|exams|behind|assignments?\s+piling)\b/i.test(lower)) {
     contract = {
       mode: "emotional_support",
-      response: "Midterms can put so much pressure on you, especially when you feel like you're falling behind. That stress is completely understandable.",
+      response: "Midterms while feeling behind is a lot of pressure.",
       action: { type: "none" },
       avatarState: "worried",
     };
   } else if (/\b(overwhelmed|overwhelming|too\s+much)\b/i.test(lower)) {
     contract = {
       mode: "emotional_support",
-      response: "I'm really sorry things have felt so overwhelming. It takes a lot out of you when everything piles up at once.",
+      response: "I'm sorry. Everything piling up at once is exhausting.",
       action: { type: "none" },
       avatarState: "supportive",
     };
   } else if (/\b(exhausted|tired|drained|burnout|burned\s+out)\b/i.test(lower)) {
     contract = {
       mode: "emotional_support",
-      response: "Sounds like you've had a really draining day. Make sure you give yourself permission to rest and recharge.",
+      response: "That sounds draining. You're allowed to rest.",
       action: { type: "none" },
       avatarState: "tired",
     };
   } else if (/\b(roommate|roommates|friend|argument|fight|upset)\b/i.test(lower)) {
     contract = {
       mode: "emotional_support",
-      response: "Arguments like that can leave things feeling so tense and uncomfortable. I'm here to listen if you want to let it out.",
+      response: "Fights like that leave things so tense. What happened?",
       action: { type: "none" },
       avatarState: "supportive",
     };
   } else if (/\b(sad|depressed|lonely|down|crying)\b/i.test(lower)) {
     contract = {
       mode: "emotional_support",
-      response: "I'm so sorry you're feeling down right now. You don't have to carry it all alone; I'm here with you.",
+      response: "I'm sorry you're feeling down. You're not on your own with it.",
       action: { type: "none" },
       avatarState: "sad",
     };
@@ -356,7 +356,7 @@ export function buildStructuredFallbackResponse(params: BuildFallbackParams): Em
   else if (/\b(newton'?s\s+laws?|physics|calculus|chemistry)\b/i.test(lower)) {
     contract = {
       mode: "emotional_support",
-      response: "It's so frustrating when a tough concept just isn't clicking, especially with deadlines hanging over you. Remember that getting stuck on a hard topic doesn't mean you can't figure it out.",
+      response: "So frustrating when it won't click and the deadline's close. Stuck now isn't stuck for good.",
       action: { type: "none" },
       avatarState: "supportive",
     };
@@ -365,7 +365,7 @@ export function buildStructuredFallbackResponse(params: BuildFallbackParams): Em
   else {
     contract = {
       mode: "emotional_support",
-      response: "I'm listening and I'm right here with you. What feels most important for you right now?",
+      response: "I'm listening. What's on your mind most?",
       action: { type: "none" },
       avatarState: "supportive",
     };

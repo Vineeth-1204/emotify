@@ -1,6 +1,8 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Alert, Dimensions, Animated, Modal, TextInput, Image, Linking } from "react-native";
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Alert, Dimensions, Animated, TextInput, Image, Linking } from "react-native";
+import Reanimated, { FadeInLeft, ZoomIn } from "react-native-reanimated";
 import { useRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
 import { useAppAuth } from "@/utils/auth";
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -11,7 +13,6 @@ import {
   getEmotionMapPrimaryForDailyMood,
 } from "@/common/phase6EmotionEntry";
 import { getEmotyNextStep, EMOTY_STEP_ROUTES, type EmotyNextActionType } from "@/common/homeEmotyAction";
-import { BetaBadge } from "@/components/BetaNotice";
 import { getEmotyPresence, type CheckinMood } from "@/common/emotyPresence";
 import { EmotyPresence } from "@/components/avatar/EmotyPresence";
 import { useThemeColors, useStyles } from "@/context/MoodThemeContext";
@@ -22,11 +23,11 @@ import { Ionicons } from "@expo/vector-icons";
 import * as SecureStore from "expo-secure-store";
 import { useAvatar } from "@/context/AvatarContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { MoodDial } from "@/components/ui/MoodDial";
 import { EmotyAvatar } from "@/components/avatar/EmotyAvatar";
 import { HELPLINE_DIAL_URL } from "@/common/crisisResources";
 import { resolveAvatarPresentationState } from "@/common/avatarPresentation";
 import { CalmPointToken, PlantProgress } from "@/components/svg/system";
-import { HappyEmotionIcon, CalmEmotionIcon, SadEmotionIcon, WorriedEmotionIcon } from "@/components/svg/emotions";
 import { MindfulnessActivityIcon, MuscleRelaxActivityIcon, JournalActivityIcon, HabitMicrogoalIcon, BreathingIcon, GroundingIcon } from "@/components/svg/activities";
 import { ACTIVE_SCREENING_QUESTIONS_COUNT } from "@/constants/Screening";
 import { getLocalDateString } from "@/utils/date";
@@ -153,22 +154,51 @@ function ToolCard({
     }).start();
   };
 
-  const getToolColors = (id: string) => {
-    switch (id) {
-      case 'emotion-map':
-        return { bg: '#F0FDF4', border: '#DCFCE7', accent: '#22C55E' };
-      case 'jpmr':
-        return { bg: '#EFF6FF', border: '#DBEAFE', accent: '#3B82F6' };
-      case 'reframe':
-        return { bg: '#FAF5FF', border: '#F3E8FF', accent: '#A855F7' };
-      case 'microgoals':
-        return { bg: '#FFF7ED', border: '#FFEDD5', accent: '#F97316' };
-      default:
-        return { bg: '#FFFFFF', border: '#F1F5F9', accent: colors.primary };
-    }
-  };
+  const toolColor = ({
+    breathing: { bg: '#E3F0F6', border: '#E3F0F6', accent: '#22607A' },
+    grounding: { bg: '#FBF0D6', border: '#FBF0D6', accent: '#7A5600' },
+    'emotion-map': { bg: '#E7EFE2', border: '#E7EFE2', accent: '#2C5140' },
+    jpmr: { bg: '#FDE8DC', border: '#FDE8DC', accent: '#9A4A20' },
+    reframe: { bg: '#ECEAF8', border: '#ECEAF8', accent: '#4B4490' },
+    microgoals: { bg: '#FBF0D6', border: '#FBF0D6', accent: '#7A5600' },
+  } as Record<string, { bg: string; border: string; accent: string }>)[tool.id] ?? { bg: '#FFFFFF', border: '#E8E1DD', accent: colors.primary };
 
-  const toolColor = getToolColors(tool.id);
+  // Grid card: picture and arrow on top, words underneath, all left aligned.
+  if (!isFullWidth) {
+    return (
+      <Animated.View style={{ transform: [{ scale }], width: '100%' }}>
+        <TouchableOpacity
+          style={[styles.toolCard, { backgroundColor: toolColor.bg }, tool.locked && { opacity: 0.6 }]}
+          activeOpacity={0.9}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${tool.title}, ${tool.sub}`}
+        >
+          <View style={styles.toolTop}>
+            <View style={styles.toolPicture}>
+              <View style={{ transform: [{ scale: 0.8 }] }}>
+                {tool.renderIcon ? tool.renderIcon(toolColor.accent) : <Ionicons name="apps-outline" size={24} color={toolColor.accent} />}
+              </View>
+              {tool.locked && (
+                <View style={styles.lockOverlay}>
+                  <Ionicons name="lock-closed" size={12} color="#5F4A3C" />
+                </View>
+              )}
+            </View>
+            <View style={[styles.toolGo, { backgroundColor: toolColor.accent }]}>
+              <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+            </View>
+          </View>
+          <View>
+            <Text style={[styles.toolTitle, { color: colors.text }]} numberOfLines={1}>{tool.title}</Text>
+            <Text style={[styles.toolSub, { color: toolColor.accent }]} numberOfLines={1}>{tool.sub}</Text>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View style={{ transform: [{ scale }], width: '100%' }}>
@@ -188,13 +218,13 @@ function ToolCard({
           <View style={[isFullWidth ? { flexDirection: 'row', alignItems: 'center', gap: 16 } : { alignItems: 'center' }]}>
             <View style={[
               styles.toolIconContainer,
-              { backgroundColor: '#FFFFFF' },
+              { backgroundColor: 'transparent', borderWidth: 0, width: 64, height: 64 },
               isFullWidth && { marginBottom: 0, width: 52, height: 52 }
             ]}>
               {tool.renderIcon ? tool.renderIcon(toolColor.accent) : <Ionicons name="apps-outline" size={24} color={toolColor.accent} />}
               {tool.locked && (
                 <View style={styles.lockOverlay}>
-                  <Ionicons name="lock-closed" size={12} color="#475569" />
+                  <Ionicons name="lock-closed" size={12} color="#5F4A3C" />
                 </View>
               )}
             </View>
@@ -216,13 +246,46 @@ function ToolCard({
   );
 }
 
+import { Decor } from "@/components/svg/Decor";
+import { HeaderArt } from "@/components/svg/HeaderArt";
+import { AllDone } from "@/components/ui/AllDone";
+import { Doodle } from "@/components/svg/Doodle";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
+import { useAccount } from "@/utils/useAccount";
+import { PopupModal } from "@/components/ui/PopupModal";
+
+// Picture for a habit, guessed from its title; anything unrecognised gets a sparkle.
+const HABIT_LOOKS = [
+  { words: /friend|message|call|talk|family/i, icon: 'chatbubble-ellipses', tint: '#E4E0FB', ink: '#4C3FA3' },
+  { words: /stretch|yoga|exercise/i, icon: 'body', tint: '#FDE1D2', ink: '#A0471D' },
+  { words: /walk|step|run/i, icon: 'walk', tint: '#FDE1D2', ink: '#A0471D' },
+  { words: /window|outside|sun|fresh air/i, icon: 'sunny', tint: '#FCEBB5', ink: '#7A5600' },
+  { words: /water|drink/i, icon: 'water', tint: '#D8ECF7', ink: '#1F5F7E' },
+  { words: /sleep|bed|rest/i, icon: 'moon', tint: '#E4E0FB', ink: '#4C3FA3' },
+  { words: /write|journal|note/i, icon: 'create', tint: '#D8ECF7', ink: '#1F5F7E' },
+  { words: /read|book|study/i, icon: 'book', tint: '#FCEBB5', ink: '#7A5600' },
+  { words: /music|song/i, icon: 'musical-notes', tint: '#FDE1D2', ink: '#A0471D' },
+  { words: /breath|meditat|calm/i, icon: 'leaf', tint: '#DCEFD0', ink: '#2F6B2A' },
+] as const;
+const habitLook = (title: string) =>
+  HABIT_LOOKS.find((l) => l.words.test(title)) ?? { icon: 'sparkles' as const, tint: '#DCEFD0', ink: '#2F6B2A' };
+
 export default function DashboardScreen() {
+  const bars = useSystemBarShade();
   const router = useRouter();
   const { user } = useAppAuth();
   const scaleAnim = React.useRef(new Animated.Value(1)).current;
   const [overallProgress, setOverallProgress] = React.useState(0);
   const colors = useThemeColors();
   const styles = useStyles(stylesFactory as any) as any;
+  const [supportOpen, setSupportOpen] = React.useState(false);
+  const scrollY = React.useRef(0);
+  useFocusEffect(
+    React.useCallback(() => {
+      setStatusBarStyle(scrollY.current > 200 ? "dark" : "light");
+      return () => setStatusBarStyle("dark");
+    }, [])
+  );
   const { setAvatarState, ageCohort, getDialogue, avatarName, avatarGender, isSafetyActive } = useAvatar();
   const { t } = useLanguage();
   // Set when the student arrives here straight from finishing the screening.
@@ -282,7 +345,7 @@ export default function DashboardScreen() {
   const { isAuthenticated: isConvexAuthed } = useConvexAuth();
   const isReady = Boolean(isAuthenticated && isConvexAuthed && user?.id);
 
-  const appUser = useQuery(api.users.getByClerkId, isReady ? {
+  const appUser = useAccount(isReady ? {
     clerkId: user!.id,
   } : "skip");
 
@@ -516,7 +579,7 @@ export default function DashboardScreen() {
       id: 'emotion-map', 
       title: t("tools.howImFeelingTitle"),
       sub: t("tools.howImFeelingTag"),
-      renderIcon: (c: string) => <MindfulnessActivityIcon size={24} color={c} />, 
+      renderIcon: () => <Doodle name="head" size={64} wash="#A18FFF" />, 
       route: '/(auth)/tools/emotion-map', 
       locked: !isScreeningComplete 
     },
@@ -524,7 +587,7 @@ export default function DashboardScreen() {
       id: 'breathing', 
       title: 'Breathing', 
       sub: 'Mindfulness', 
-      renderIcon: (c: string) => <BreathingIcon size={24} color={c} />, 
+      renderIcon: () => <Doodle name="wind" size={64} wash="#8EC5D6" />, 
       route: '/(auth)/tools/breathing', 
       locked: !isScreeningComplete 
     },
@@ -532,7 +595,7 @@ export default function DashboardScreen() {
       id: 'grounding', 
       title: 'Grounding', 
       sub: 'Sensory', 
-      renderIcon: (c: string) => <GroundingIcon size={24} color={c} />, 
+      renderIcon: () => <Doodle name="pebbles" size={64} wash="#9BB168" />, 
       route: '/(auth)/tools/grounding', 
       locked: !isScreeningComplete 
     },
@@ -540,7 +603,7 @@ export default function DashboardScreen() {
       id: 'jpmr', 
       title: 'Relax Now', 
       sub: 'Relaxation', 
-      renderIcon: (c: string) => <MuscleRelaxActivityIcon size={24} color={c} />, 
+      renderIcon: () => <Doodle name="lotus" size={64} wash="#FF8A5B" />, 
       route: '/(auth)/tools/jpmr', 
       locked: !isScreeningComplete 
     },
@@ -548,7 +611,7 @@ export default function DashboardScreen() {
       id: 'reframe', 
       title: 'Think Differently', 
       sub: 'Thoughts', 
-      renderIcon: (c: string) => <JournalActivityIcon size={24} color={c} />, 
+      renderIcon: () => <Doodle name="notebook" size={64} wash="#A18FFF" />, 
       route: '/(auth)/tools/reframe', 
       restricted: isSevere, 
       locked: !isScreeningComplete 
@@ -557,7 +620,7 @@ export default function DashboardScreen() {
       id: 'microgoals', 
       title: 'Small Steps', 
       sub: 'Habits', 
-      renderIcon: (c: string) => <HabitMicrogoalIcon size={24} color={c} />, 
+      renderIcon: () => <Doodle name="sprout" size={64} wash="#9BB168" />, 
       route: '/(auth)/tools/emoty-goal', 
       locked: !isScreeningComplete 
     }
@@ -644,107 +707,44 @@ export default function DashboardScreen() {
   const acknowledgedMood = ({ happy: "good", calm: "calm", sad: "low", worried: "heavy" } as Record<string, string>)[selectedEmotionId ?? ""] ?? todayCheckin?.mood;
   const emotionMapPrimary = getEmotionMapPrimaryForDailyMood(acknowledgedMood);
   const emotionFollowupCopy = acknowledgedMood === "good" || acknowledgedMood === "happy"
-    ? "Glad you're feeling good today! Want to explore what's behind that feeling?"
+    ? "Good to hear. What helped today?"
     : acknowledgedMood === "calm"
-      ? "Nice and calm. Would you like to take a quiet moment to explore that with me?"
+      ? "Calm is good. Want to stay with it a minute?"
       : acknowledgedMood === "low" || acknowledgedMood === "sad"
-        ? "I hear you. Feeling low is tough—want to talk through it with me?"
+        ? "Sorry it's a low one. Want to talk?"
         : acknowledgedMood === "heavy" || acknowledgedMood === "worried"
-          ? "Sounds like things are feeling heavy right now. Let's look at what's going on together."
-          : "Thanks for checking in! Would you like to tell me a little more about how you're feeling?";
+          ? "That sounds like a lot. I'm here if you want to talk."
+          : "How's today going?";
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={colors.backgroundGradient as any}
-        style={StyleSheet.absoluteFill}
-      />
+      <Decor width={Math.min(Dimensions.get("window").width, 420)} leaves={false} sunburst={false} />
 
-      {/* Subtle Floating Glows */}
-      <View style={[styles.glowBall, { top: -50, right: -50, backgroundColor: colors.primary + '15' }]} />
-      <View style={[styles.glowBall, { bottom: 100, left: -50, backgroundColor: colors.secondary + '10' }]} />
-
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+                bars.onScroll(e);
+          scrollY.current = e.nativeEvent.contentOffset.y;
+          setStatusBarStyle(scrollY.current > 200 ? "dark" : "light");
+        }}
+      >
         <View style={styles.header}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View style={{ flex: 1, marginRight: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Text style={styles.greeting}>{getGreeting()}, {alias}</Text>
-                <BetaBadge />
-              </View>
+          <HeaderArt />
+          <View style={styles.headerTopRow}>
+            <View style={styles.headerDateRow}>
               <Text style={styles.date}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.pointsBadge, { backgroundColor: colors.surface, borderColor: '#E2E8F0', borderWidth: 1 }]}>
-                <CalmPointToken size={18} />
-                <Text style={[styles.pointsBadgeText, { color: colors.text }]}>
-                  {gamification?.coins ?? (appUser?.coins ?? 0)}
-                </Text>
-              </View>
-              <NotificationBell />
-              <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
-                <Text style={styles.avatarText}>
-                  {alias.substring(0, 2).toUpperCase()}
-                </Text>
-              </View>
+            <NotificationBell />
+          </View>
+          <View style={styles.headerGreetingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.greeting}>{getGreeting()},</Text>
+              <Text style={styles.headerName} numberOfLines={1}>{alias}</Text>
             </View>
           </View>
-        </View>
-
-        {/* Safety & Crisis Support Card when triage indicates high distress */}
-        {isSevere && (
-          <View style={styles.safetyCard}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-              <View style={styles.safetyIconContainer}>
-                <Ionicons name="shield-checkmark" size={22} color="#DC2626" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.safetyTitle}>{t("home.safetyEmergencyTitle")}</Text>
-                <Text style={styles.safetySubtitle}>{t("home.safetyEmergencySubtitle")}</Text>
-              </View>
-            </View>
-            <View style={styles.safetyActionsRow}>
-              <TouchableOpacity
-                style={styles.safetyActionBtnPrimary}
-                onPress={() => Linking.openURL(HELPLINE_DIAL_URL)}
-                accessibilityRole="button"
-                accessibilityLabel={t("home.helplineCallAction")}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="call" size={15} color="#FFFFFF" />
-                <Text style={styles.safetyActionTextPrimary}>{t("home.helplineCallAction")}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.safetyActionBtnSecondary}
-                onPress={() => router.push('/(auth)/tools/appointments' as any)}
-                accessibilityRole="button"
-                accessibilityLabel={t("home.counselorConnectAction")}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="people" size={15} color="#DC2626" />
-                <Text style={styles.safetyActionTextSecondary}>{t("home.counselorConnectAction")}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.safetyActionBtnSecondary}
-                onPress={() => router.push('/(auth)/tools/jpmr' as any)}
-                accessibilityRole="button"
-                accessibilityLabel={t("home.calmResetAction")}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="leaf" size={15} color="#059669" />
-                <Text style={[styles.safetyActionTextSecondary, { color: "#059669" }]}>{t("home.calmResetAction")}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* Emoty Interactive Hero Card */}
-        <View style={styles.emotyHeroCard}>
-          <LinearGradient
-            colors={['#FFFFFF', '#F8FAFC'] as any}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.emotyHeroContent}>
+          <View style={styles.companionRow}>
+            <Reanimated.View entering={ZoomIn.springify()}>
             <TouchableOpacity
               style={styles.emotyAvatarCol}
               activeOpacity={0.8}
@@ -752,25 +752,24 @@ export default function DashboardScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Chat with ${avatarName}`}
             >
-              <EmotyAvatar 
-                gender={avatarGender}
-                state={homePresence.avatarState} 
-                size={ageCohort === "13-18" ? "md" : "sm"} 
-                live
-              />
-              <View style={[styles.avatarNameBadge, { backgroundColor: colors.primary + '15' }]}>
-                <Text style={[styles.avatarNameBadgeText, { color: colors.primary }]}>{avatarName}</Text>
-              </View>
+              <EmotyAvatar gender={avatarGender} state={homePresence.avatarState} size={64} live />
             </TouchableOpacity>
-
-            <View style={styles.emotyBubbleCol}>
+            </Reanimated.View>
+            <Reanimated.View style={styles.bubbleCard} entering={FadeInLeft.delay(350).springify()}>
               <View style={styles.emotySpeechBubble}>
+                <TouchableOpacity
+                  style={styles.bubbleLink}
+                  activeOpacity={0.7}
+                  onPress={() => router.push('/(auth)/tools/companion' as any)}
+                  accessibilityRole="button"
+                  accessibilityHint={`Chat with ${avatarName}`}
+                >
                 {/* Contextual Speech Text */}
-                <Text style={styles.emotySpeechText}>
+                <Text style={[styles.emotySpeechText, { flex: 1 }]}>
                   {homePresence.line
                     ? homePresence.line
                     : currentEmotyAction === "checkin"
-                    ? `${getGreeting()}, ${alias}. Take a moment to check in with how you're feeling today.`
+                    ? `How are you today, ${alias}?`
                     : currentEmotyAction === "emotion_followup"
                     ? emotionFollowupCopy
                     : currentEmotyAction === "calm_tool"
@@ -781,8 +780,12 @@ export default function DashboardScreen() {
                     ? t(guideSignals?.appointmentSoon === "today" ? "emotyGuide.appointmentTodayCopy" : "emotyGuide.appointmentTomorrowCopy")
                     : currentEmotyAction === "goal_suggestion"
                     ? t("home.goalSuggestedCopy", { companionName: avatarName })
-                    : "You're all caught up for today! Feel free to rest, or explore any tool below whenever you like."}
+                    : "Nothing you need to do right now."}
                 </Text>
+                  <View style={styles.bubbleGo}>
+                    <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                  </View>
+                </TouchableOpacity>
 
                 {/* Primary Emoty Next Action (At most ONE at a time) */}
                 {currentEmotyAction === "emotion_followup" && (
@@ -830,7 +833,7 @@ export default function DashboardScreen() {
                     )}
                     <View style={styles.emotyContextualActionRow}>
                       <TouchableOpacity
-                        style={[styles.emotyActionBtnPrimary, { backgroundColor: '#16A34A' }]}
+                        style={[styles.emotyActionBtnPrimary, { backgroundColor: '#33302D' }]}
                         activeOpacity={0.85}
                         onPress={() => router.push({
                           pathname: '/(auth)/tools/emoty-goal',
@@ -909,7 +912,8 @@ export default function DashboardScreen() {
                   </View>
                 )}
 
-                {/* Instant Action CTA Pill to open companion */}
+                {/* Only when there is no other suggestion, so the card never shows two buttons. */}
+                {currentEmotyAction === "all_caught_up" && (
                 <TouchableOpacity
                   style={[styles.chatCtaPill, { backgroundColor: colors.primary + '12' }]}
                   activeOpacity={0.8}
@@ -923,115 +927,81 @@ export default function DashboardScreen() {
                   </Text>
                   <Ionicons name="chevron-forward" size={13} color={colors.primary} />
                 </TouchableOpacity>
+                )}
               </View>
-              <View style={styles.growthRow}>
-                <PlantProgress 
-                  stage={
-                    !streakInfo?.currentStreak || streakInfo.currentStreak <= 1
-                      ? "seed"
-                      : streakInfo.currentStreak <= 3
-                      ? "sprout"
-                      : streakInfo.currentStreak <= 7
-                      ? "plant"
-                      : "garden"
-                  } 
-                  size={20} 
-                />
-                <Text style={styles.growthText}>
-                  {streakInfo?.currentStreak ? t("home.moodStreakDays", { count: streakInfo.currentStreak }) : t("home.moodStreak")}
-                </Text>
-              </View>
-            </View>
+            </Reanimated.View>
           </View>
         </View>
+        <View style={styles.headerSheet} />
+
+        {/* Safety & Crisis Support Card when triage indicates high distress */}
+        {isSevere && (
+          <View style={styles.safetyCard}>
+            <TouchableOpacity
+              style={styles.safetyToggle}
+              onPress={() => setSupportOpen(!supportOpen)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: supportOpen }}
+            >
+              <Ionicons name="shield-checkmark" size={18} color="#C62828" />
+              <Text style={styles.safetyTitle}>{t("home.safetyEmergencyTitle")}</Text>
+              <Ionicons name={supportOpen ? "chevron-up" : "chevron-down"} size={18} color="#991B1B" />
+            </TouchableOpacity>
+            {supportOpen && (
+            <View style={styles.safetyActionsRow}>
+              <TouchableOpacity
+                style={styles.safetyActionBtnPrimary}
+                onPress={() => Linking.openURL(HELPLINE_DIAL_URL)}
+                accessibilityRole="button"
+                accessibilityLabel={t("home.helplineCallAction")}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="call" size={15} color="#FFFFFF" />
+                <Text style={styles.safetyActionTextPrimary}>{t("home.helplineCallAction")}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.safetyActionBtnSecondary}
+                onPress={() => router.push('/(auth)/tools/appointments' as any)}
+                accessibilityRole="button"
+                accessibilityLabel={t("home.counselorConnectAction")}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.safetyActionTextSecondary}>{t("home.counselorConnectAction")}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.safetyActionBtnSecondary}
+                onPress={() => router.push('/(auth)/tools/jpmr' as any)}
+                accessibilityRole="button"
+                accessibilityLabel={t("home.calmResetAction")}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.safetyActionTextSecondary}>{t("home.calmResetAction")}</Text>
+              </TouchableOpacity>
+            </View>
+            )}
+          </View>
+        )}
 
         {/* PRIMARY COMPANION INTERACTION: DAILY CHECK-IN SECTION */}
         {isScreeningComplete && (!hasCheckedInToday || isEditingCheckIn) && (
           <View style={styles.inlineCheckInContainer}>
-            <LinearGradient
-              colors={['#FFFFFF', '#F8FAFC'] as any}
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={styles.inlineCheckInHeaderRow}>
-              <View style={styles.sparkleBadge}>
-                <Ionicons name="sparkles" size={12} color={colors.primary} />
-                <Text style={styles.sparkleBadgeText}>{t("home.moodStreak")}</Text>
-              </View>
-            </View>
             <Text style={styles.inlineCheckInTitle}>{t("home.moodPrompt")}</Text>
-            <Text style={styles.inlineCheckInSubtitle}>{t("home.moodSubtitle")}</Text>
 
-            {/* 4 Cards Grid */}
-            <View style={styles.homeCardsGrid}>
-              {[
-                { 
-                  id: "good", 
-                  title: t("home.moodGood"), 
-                  sub: t("home.moodDescGood"), 
-                  backendCode: "happy", 
-                  color: "#F59E0B",
-                  bgSelected: "#FFFBEB",
-                  Icon: HappyEmotionIcon 
-                },
-                { 
-                  id: "calm", 
-                  title: t("home.moodCalm"), 
-                  sub: t("home.moodDescCalm"), 
-                  backendCode: "calm", 
-                  color: "#10B981",
-                  bgSelected: "#F0FDF4",
-                  Icon: CalmEmotionIcon 
-                },
-                { 
-                  id: "low", 
-                  title: t("home.moodLow"), 
-                  sub: t("home.moodDescLow"), 
-                  backendCode: "sad", 
-                  color: "#3B82F6",
-                  bgSelected: "#EFF6FF",
-                  Icon: SadEmotionIcon 
-                },
-                { 
-                  id: "heavy", 
-                  title: t("home.moodHeavy"), 
-                  sub: t("home.moodDescHeavy"), 
-                  backendCode: "worried", 
-                  color: "#8B5CF6",
-                  bgSelected: "#FAF5FF",
-                  Icon: WorriedEmotionIcon 
-                },
-              ].map((card) => {
-                const isSelected = selectedHomeCard === card.id;
-                return (
-                  <TouchableOpacity
-                    key={card.id}
-                    onPress={() => {
-                      setSelectedHomeCard(card.id);
-                      setSelectedEmotionId(card.backendCode);
-                      setAvatarState(resolveAvatarPresentationState({ userEmotion: card.backendCode, defaultState: "listening" }));
-                    }}
-                    style={[
-                      styles.homeMoodCard,
-                      {
-                        backgroundColor: isSelected ? card.bgSelected : '#FFFFFF',
-                        borderColor: isSelected ? card.color : '#E2E8F0',
-                        borderWidth: isSelected ? 2 : 1,
-                      }
-                    ]}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${card.title}: ${card.sub}`}
-                    accessibilityState={{ selected: isSelected }}
-                  >
-                    <View style={[styles.homeMoodIconBox, { backgroundColor: isSelected ? card.color + '25' : card.color + '12' }]}>
-                      <card.Icon size={30} />
-                    </View>
-                    <Text style={[styles.homeMoodTitle, { color: card.color }]}>{card.title}</Text>
-                    <Text style={styles.homeMoodSub}>{card.sub}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <MoodDial
+              selected={selectedHomeCard}
+              moods={[
+                { id: "good", title: t("home.moodGood"), sub: t("home.moodDescGood") },
+                { id: "calm", title: t("home.moodCalm"), sub: t("home.moodDescCalm") },
+                { id: "low", title: t("home.moodLow"), sub: t("home.moodDescLow") },
+                { id: "heavy", title: t("home.moodHeavy"), sub: t("home.moodDescHeavy") },
+              ]}
+              onSelect={(id) => {
+                const backendCode = { good: "happy", calm: "calm", low: "sad", heavy: "worried" }[id];
+                setSelectedHomeCard(id);
+                setSelectedEmotionId(backendCode);
+                setAvatarState(resolveAvatarPresentationState({ userEmotion: backendCode, defaultState: "listening" }));
+              }}
+            />
 
             {/* Daily mood confirmation */}
             {selectedHomeCard && (
@@ -1069,10 +1039,6 @@ export default function DashboardScreen() {
         {/* DAILY CHECK-IN — ALREADY COMPLETED STATE */}
         {isScreeningComplete && hasCheckedInToday && !isEditingCheckIn && (
           <View style={styles.completedCheckInContainer}>
-            <LinearGradient
-              colors={['#FFFFFF', '#F8FAFC'] as any}
-              style={StyleSheet.absoluteFill}
-            />
             <View style={styles.completedCheckInRow}>
               <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                 <View style={styles.completedBadgeRow}>
@@ -1110,7 +1076,7 @@ export default function DashboardScreen() {
             onPress={() => router.push('/(auth)/screening' as any)}
           >
             <LinearGradient
-              colors={['#4F46E5', '#7C3AED']}
+              colors={['#33302D', '#33302D']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.onboardingGradient}
@@ -1137,10 +1103,10 @@ export default function DashboardScreen() {
                 <Text style={styles.onboardingBtnText}>
                   {overallProgress > 0 ? "Resume Assessment" : "Start Assessment"}
                 </Text>
-                <Ionicons name="arrow-forward" size={16} color="#4F46E5" />
+                <Ionicons name="arrow-forward" size={16} color="#33302D" />
               </View>
             </LinearGradient>
-            <View style={[styles.heroGlow, { backgroundColor: '#7C3AED' }]} />
+            <View style={[styles.heroGlow, { backgroundColor: '#33302D' }]} />
           </TouchableOpacity>
         )}
 
@@ -1171,8 +1137,10 @@ export default function DashboardScreen() {
             {/* Habit Cards or Empty State */}
             {dailyGoals && dailyGoals.length > 0 ? (
               <View style={styles.habitsList}>
-                {dailyGoals.slice(0, 4).map((habit: any) => {
+                {dailyGoals.every((g: any) => g.completed) && <AllDone />}
+                {dailyGoals.slice(0, 3).map((habit: any) => {
                   const isCompleted = habit.completed;
+                  const look = habitLook(habit.goalTitle);
                   return (
                     <TouchableOpacity
                       key={habit._id}
@@ -1185,20 +1153,9 @@ export default function DashboardScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`${habit.goalTitle}, ${isCompleted ? 'completed' : 'not completed'}`}
                     >
-                      {/* Interactive checkbox */}
-                      <TouchableOpacity
-                        style={[
-                          styles.habitCheckbox,
-                          isCompleted && styles.habitCheckboxCompleted,
-                        ]}
-                        onPress={() => handleToggleHabit(habit)}
-                        disabled={isCompleted || habit.skipped}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: isCompleted }}
-                        accessibilityLabel={`Mark ${habit.goalTitle} as ${isCompleted ? 'completed' : 'done'}`}
-                      >
-                        {isCompleted && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
-                      </TouchableOpacity>
+                      <View style={[styles.habitIcon, { backgroundColor: look.tint }]}>
+                        <Ionicons name={look.icon} size={20} color={look.ink} />
+                      </View>
 
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text
@@ -1210,19 +1167,23 @@ export default function DashboardScreen() {
                         >
                           {habit.goalTitle}
                         </Text>
-                        {!!habit.goalDescription && (
-                          <Text style={styles.habitDesc} numberOfLines={1}>
-                            {habit.goalDescription}
-                          </Text>
-                        )}
                       </View>
 
-                      {habit.points ? (
-                        <View style={styles.habitPointsPill}>
-                          <CalmPointToken size={13} />
-                          <Text style={styles.habitPointsText}>+{habit.points}</Text>
-                        </View>
-                      ) : null}
+                      {/* Interactive checkbox */}
+                      <TouchableOpacity
+                        style={[
+                          styles.habitCheckbox,
+                          isCompleted && styles.habitCheckboxCompleted,
+                        ]}
+                        onPress={() => handleToggleHabit(habit)}
+                        disabled={isCompleted || habit.skipped}
+                        hitSlop={10}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: isCompleted }}
+                        accessibilityLabel={`Mark ${habit.goalTitle} as ${isCompleted ? 'completed' : 'done'}`}
+                      >
+                        {isCompleted && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
+                      </TouchableOpacity>
                     </TouchableOpacity>
                   );
                 })}
@@ -1235,10 +1196,6 @@ export default function DashboardScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Start a small step today"
               >
-                <LinearGradient
-                  colors={['#FFFFFF', '#F8FAFC'] as any}
-                  style={StyleSheet.absoluteFill}
-                />
                 <View style={styles.habitsEmptyContent}>
                   <View style={[styles.habitsEmptyIconCircle, { backgroundColor: colors.primary + '15' }]}>
                     <HabitMicrogoalIcon size={22} color={colors.primary} />
@@ -1262,8 +1219,8 @@ export default function DashboardScreen() {
 
         {/* Tools Grid */}
         <View style={styles.toolsGrid}>
-          {tools.map((tool) => (
-            <View key={tool.id}>
+          {tools.slice(0, 4).map((tool) => (
+            <View key={tool.id} style={{ width: '48%', flexGrow: 1 }}>
               <ToolCard
                 tool={tool}
                 colors={colors}
@@ -1285,7 +1242,7 @@ export default function DashboardScreen() {
 
         {/* 6. EXISTING SECONDARY CONTENT: APPOINTMENTS & METRICS */}
         {/* Clinical Appointments Section */}
-        {isScreeningComplete && (
+        {isScreeningComplete && appointments?.some((a: any) => a.date === getLocalDateString() && (a.status === "accepted" || a.status === "pending")) && (
           <View style={styles.appointmentSection}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Theme.spacing.md, marginTop: 8 }}>
               <Text style={{ fontFamily: Theme.fontFamily.bold, fontSize: 20, color: colors.text }}>Today's Appointments</Text>
@@ -1304,10 +1261,6 @@ export default function DashboardScreen() {
                     activeOpacity={0.9}
                     onPress={() => router.push('/(auth)/tools/appointments' as any)}
                   >
-                    <LinearGradient
-                      colors={['#FFFFFF', '#F8FAFC'] as any}
-                      style={StyleSheet.absoluteFill}
-                    />
                     <View style={styles.appointmentPromoRow}>
                       <View style={[styles.appointmentIconCircle, { backgroundColor: colors.primary + '15' }]}>
                         <Ionicons name="calendar-outline" size={20} color={colors.primary} />
@@ -1329,10 +1282,6 @@ export default function DashboardScreen() {
                   {todaysAppts.map((appt: any) => {
                     return (
                       <View key={appt._id} style={styles.appointmentCard}>
-                        <LinearGradient
-                          colors={['rgba(255, 255, 255, 0.95)', 'rgba(239, 246, 255, 0.95)'] as any}
-                          style={StyleSheet.absoluteFill}
-                        />
                         <View style={styles.appointmentRow}>
                           <View style={[styles.appointmentIconCircle, { backgroundColor: colors.primary + '15' }]}>
                             <Ionicons name="calendar" size={22} color={colors.primary} />
@@ -1356,90 +1305,19 @@ export default function DashboardScreen() {
           </View>
         )}
 
-        {/* Visual Wellbeing Metrics (Humanized, Student-Friendly) */}
-        {isScreeningComplete && wellbeing && (() => {
-          const { emotionalBalance, mindCalmness } = wellbeing;
-          const emotionalPercentage = emotionalBalance.percent;
-          const calmnessPercentage = mindCalmness.percent;
-          const EMOTIONAL_BADGE = { optimal: t("home.badgeOptimal"), good: t("home.badgeGood"), balanced: t("home.badgeBalanced"), needsCare: t("home.badgeNeedsCare") };
-          const CALM_BADGE = { serene: t("home.badgeSerene"), calm: t("home.badgeCalm"), mildTension: t("home.badgeMildTension"), needsCare: t("home.badgeNeedsCare") };
-
-          return (
-            <View style={styles.scoreRow}>
-              {/* Emotional Balance card */}
-              <View style={styles.scoreCard}>
-                <View style={styles.scoreHeaderRow}>
-                  <View style={[styles.iconCircle, { backgroundColor: colors.primary + '15' }]}>
-                    <Ionicons name="pulse-outline" size={18} color={colors.primary} />
-                  </View>
-                  <View style={styles.scoreBadgeMini}>
-                    <Text style={[styles.scoreBadgeMiniText, { color: colors[emotionalBalance.badgeTone] }]}>
-                      {EMOTIONAL_BADGE[emotionalBalance.badge]}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.scoreValue}>{emotionalPercentage}<Text style={styles.scoreMax}>%</Text></Text>
-                <Text style={styles.scoreLabel}>{t("home.emotionalBalance")}</Text>
-
-                <View style={styles.metricTrack}>
-                  <View
-                    style={[
-                      styles.metricFill,
-                      {
-                        width: `${Math.min(Math.max(emotionalPercentage, 5), 100)}%`,
-                        backgroundColor: colors[emotionalBalance.barTone]
-                      }
-                    ]}
-                  />
-                </View>
-                <Text style={styles.metricDesc}>{t("home.emotionalBalanceDesc")}</Text>
-              </View>
-
-              {/* Mind Calmness card */}
-              <View style={styles.scoreCard}>
-                <View style={styles.scoreHeaderRow}>
-                  <View style={[styles.iconCircle, { backgroundColor: colors.secondary + '15' }]}>
-                    <Ionicons name="heart-outline" size={18} color={colors.secondary} />
-                  </View>
-                  <View style={styles.scoreBadgeMini}>
-                    <Text style={[styles.scoreBadgeMiniText, { color: colors[mindCalmness.badgeTone] }]}>
-                      {CALM_BADGE[mindCalmness.badge]}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.scoreValue}>{calmnessPercentage}<Text style={styles.scoreMax}>%</Text></Text>
-                <Text style={styles.scoreLabel}>{t("home.mindCalmness")}</Text>
-
-                <View style={styles.metricTrack}>
-                  <View
-                    style={[
-                      styles.metricFill,
-                      {
-                        width: `${Math.min(Math.max(calmnessPercentage, 5), 100)}%`,
-                        backgroundColor: colors[mindCalmness.barTone]
-                      }
-                    ]}
-                  />
-                </View>
-                <Text style={styles.metricDesc}>{t("home.mindCalmnessDesc")}</Text>
-              </View>
-            </View>
-          );
-        })()}
-
-        <View style={{ height: 120 }} />
       </ScrollView>
+      {bars.shade("#FDE0C4", "#FDFBF6")}
 
       {/* 6. ATTENDANCE PROMPT MODAL */}
-      <Modal visible={showAttendancePrompt} animationType="fade" transparent>
+      <PopupModal visible={showAttendancePrompt}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <TouchableOpacity onPress={() => setShowAttendancePrompt(false)} style={{ position: 'absolute', top: 12, right: 12, zIndex: 10, padding: 8 }}>
-              <Ionicons name="close" size={24} color="#64748b" />
+              <Ionicons name="close" size={24} color="#736B66" />
             </TouchableOpacity>
             <Text style={[styles.modalTitle, { textAlign: 'center', marginBottom: 8 }]}>Did you attend appointment today?</Text>
             {attendanceAppt && (
-              <Text style={{ color: '#64748B', textAlign: 'center', marginBottom: 20 }}>{attendanceAppt.title}</Text>
+              <Text style={{ color: '#736B66', textAlign: 'center', marginBottom: 20 }}>{attendanceAppt.title}</Text>
             )}
 
             {attendanceYes === null ? (
@@ -1457,19 +1335,19 @@ export default function DashboardScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
-                <TextInput placeholder="How did it go?" value={feedback} onChangeText={setFeedback} multiline style={[{ padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0' }, { height: 80, backgroundColor: colors.background, color: colors.text }]} placeholderTextColor={'#94a3b8'} />
+                <TextInput placeholder="How did it go?" value={feedback} onChangeText={setFeedback} multiline style={[{ padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#E8E1DD' }, { height: 80, backgroundColor: colors.background, color: colors.text }]} placeholderTextColor={'#A39B95'} />
                 <TouchableOpacity onPress={() => handleAttendanceSubmit("yes")} style={[{ padding: 12, borderRadius: 8, alignItems: 'center' }, { backgroundColor: colors.primary, marginTop: 10 }]}><Text style={{ color: '#fff', fontWeight: 'bold' }}>Submit Feedback</Text></TouchableOpacity>
               </View>
             ) : (
               <View>
                 <Text style={{ color: colors.text, marginBottom: 8, fontFamily: Theme.fontFamily.bold }}>Reason for not attending</Text>
-                <TextInput placeholder="Why couldn't you make it?" value={reason} onChangeText={setReason} multiline style={[{ padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0' }, { height: 80, backgroundColor: colors.background, color: colors.text }]} placeholderTextColor={'#94a3b8'} />
+                <TextInput placeholder="Why couldn't you make it?" value={reason} onChangeText={setReason} multiline style={[{ padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#E8E1DD' }, { height: 80, backgroundColor: colors.background, color: colors.text }]} placeholderTextColor={'#A39B95'} />
                 <TouchableOpacity onPress={() => handleAttendanceSubmit("no")} style={[{ padding: 12, borderRadius: 8, alignItems: 'center' }, { backgroundColor: colors.primary, marginTop: 10 }]}><Text style={{ color: '#fff', fontWeight: 'bold' }}>Submit Reason</Text></TouchableOpacity>
               </View>
             )}
           </View>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* THANK YOU OVERLAY */}
       {thankYou && (
@@ -1489,10 +1367,8 @@ export default function DashboardScreen() {
 
 function stylesFactory(colors: any) {
   return {
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
+  container: { flex: 1, backgroundColor: '#FDFBF6' },
+  // A very large circle: only its lower arc shows, giving the header its curve.
   glowBall: {
     position: 'absolute',
     width: 300,
@@ -1509,22 +1385,19 @@ function stylesFactory(colors: any) {
   content: {
     padding: Theme.spacing.lg,
     paddingTop: 60,
-    paddingBottom: 150, // Generous padding so bottom tab bar never obscures buttons or content
+    paddingBottom: 100, // Just clears the floating tab bar
   },
-  header: {
-    marginBottom: Theme.spacing.xxl,
-  },
-  greeting: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.xl,
-    color: colors.text,
-    marginBottom: 4,
-  },
-  date: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: Theme.fontSize.sm,
-    color: colors.textSecondary,
-  },
+  // Full-bleed tint that takes its colour from today's mood.
+  header: { marginHorizontal: -Theme.spacing.lg, marginTop: -60, paddingTop: 52, paddingBottom: 44, paddingHorizontal: Theme.spacing.lg, backgroundColor: '#FDE0C4', overflow: 'hidden' },
+  // Rounded page sheet that slides up over the header art
+  headerSheet: { height: 28, marginTop: -28, marginHorizontal: -Theme.spacing.lg, backgroundColor: '#FDFBF6', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  headerTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerDateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerGreetingRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  headerName: { fontFamily: Theme.fontFamily.bold, fontSize: 36, color: '#33302D'},
+  headerEdge: { position: 'absolute', left: 0, right: 0, bottom: -1 },
+  greeting: { fontFamily: Theme.fontFamily.medium, fontSize: 20, color: '#33302D'},
+  date: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: '#6B5546' },
   avatarCircle: {
     width: 42,
     height: 42,
@@ -1564,16 +1437,7 @@ function stylesFactory(colors: any) {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 13,
   },
-  emotyHeroCard: {
-    borderRadius: 20,
-    padding: Theme.spacing.md,
-    marginBottom: Theme.spacing.lg,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
-    ...Theme.shadows.primary,
-  } as const,
+  emotyHeroCard: { borderRadius: 28, borderCurve: 'continuous', padding: 16, marginBottom: 14, backgroundColor: '#E7EFE2' },
   emotyHeroContent: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1647,21 +1511,8 @@ function stylesFactory(colors: any) {
   emotyBubbleCol: {
     flex: 1,
   } as const,
-  emotySpeechBubble: {
-    backgroundColor: colors.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 6,
-  } as const,
-  emotySpeechText: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 13,
-    color: colors.text,
-    lineHeight: 18,
-  },
+  emotySpeechBubble: { paddingVertical: 2 },
+  emotySpeechText: { fontFamily: Theme.fontFamily.medium, fontSize: 15, color: '#1F2A24', lineHeight: 21 },
   emotyContextualActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1715,59 +1566,14 @@ function stylesFactory(colors: any) {
     fontSize: 11,
     color: colors.textSecondary,
   },
-  homeCardsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    justifyContent: 'space-between',
-  } as const,
-  homeMoodCard: {
-    width: '48%',
-    borderRadius: 18,
-    paddingVertical: 16,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    elevation: 0,
-    shadowOpacity: 0,
-  } as const,
-  homeMoodIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  } as const,
-  homeMoodTitle: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 15,
-    marginBottom: 2,
-  },
-  homeMoodSub: {
-    fontFamily: Theme.fontFamily.regular,
-    fontSize: 11,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 15,
-  },
   intensityContainer: {
     marginTop: 14,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E8E1DD',
   } as const,
   // Completed checkin styles
-  completedCheckInContainer: {
-    borderRadius: 20,
-    paddingHorizontal: Theme.spacing.md,
-    paddingVertical: Theme.spacing.sm,
-    marginBottom: Theme.spacing.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
-    ...Theme.shadows.primary,
-  } as const,
+  completedCheckInContainer: { borderRadius: 28, borderCurve: 'continuous', padding: 16, marginBottom: 14, backgroundColor: '#FDE8DC' },
   completedCheckInRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1813,16 +1619,7 @@ function stylesFactory(colors: any) {
     fontSize: 12,
   } as const,
   // Inline mood checkin styles
-  inlineCheckInContainer: {
-    borderRadius: 20,
-    padding: Theme.spacing.lg,
-    marginBottom: Theme.spacing.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
-    ...Theme.shadows.primary,
-  } as const,
+  inlineCheckInContainer: { borderRadius: 28, borderCurve: 'continuous', padding: 16, marginBottom: 14, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#E7EFE2' },
   inlineCheckInHeaderRow: {
     marginBottom: 6,
   },
@@ -1830,7 +1627,7 @@ function stylesFactory(colors: any) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(99, 102, 241, 0.08)',
+    backgroundColor: 'rgba(47, 107, 102, 0.08)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
@@ -1955,7 +1752,7 @@ function stylesFactory(colors: any) {
   onboardingBtnText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 13,
-    color: '#4F46E5',
+    color: '#33302D',
   },
   // Today's Habits Section styles (Phase 1)
   habitsSection: {
@@ -1996,29 +1793,19 @@ function stylesFactory(colors: any) {
   habitsList: {
     gap: 10,
   } as const,
-  habitItemCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 12,
-    ...Theme.shadows.tertiary,
-  } as const,
+  habitItemCard: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 12, borderRadius: 22, borderCurve: 'continuous', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#ECE7DD' },
   habitItemCardCompleted: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-    opacity: 0.85,
+    backgroundColor: '#FBF9F8',
+    borderColor: '#E8E1DD',
+    opacity: 0.7,
   } as const,
+  habitIcon: { width: 42, height: 42, borderRadius: 14, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   habitCheckbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
+    width: 28,
+    height: 28,
+    borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#CBD5E1',
+    borderColor: '#D6CFCB',
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
@@ -2046,7 +1833,7 @@ function stylesFactory(colors: any) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F1ECE9',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 10,
@@ -2056,13 +1843,7 @@ function stylesFactory(colors: any) {
     fontSize: 11,
     color: colors.textSecondary,
   },
-  habitsEmptyCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    overflow: 'hidden',
-    ...Theme.shadows.tertiary,
-  } as const,
+  habitsEmptyCard: { borderRadius: 28, borderCurve: 'continuous', padding: 16, backgroundColor: '#ECEAF8' },
   habitsEmptyContent: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2124,7 +1905,7 @@ function stylesFactory(colors: any) {
     marginBottom: 6,
   } as const,
   scoreBadgeMini: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F1ECE9',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -2160,7 +1941,7 @@ function stylesFactory(colors: any) {
   } as const,
   metricTrack: {
     height: 4,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E8E1DD',
     borderRadius: 2,
     width: '100%',
     marginTop: 8,
@@ -2180,14 +1961,7 @@ function stylesFactory(colors: any) {
   appointmentSection: {
     marginBottom: Theme.spacing.xl,
   },
-  appointmentCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Theme.borderRadius.lg,
-    overflow: 'hidden',
-    ...Theme.shadows.tertiary,
-    marginBottom: 10,
-    position: 'relative',
-  } as const,
+  appointmentCard: { borderRadius: 24, borderCurve: 'continuous', padding: 16, backgroundColor: '#ECEAF8' },
   appointmentRow: {
     flexDirection: 'row',
     padding: Theme.spacing.lg,
@@ -2229,16 +2003,7 @@ function stylesFactory(colors: any) {
     letterSpacing: 0.5,
   },
   // Appointments promo styles
-  appointmentPromoCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Theme.borderRadius.lg,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(124, 92, 255, 0.08)',
-    ...Theme.shadows.tertiary,
-    marginBottom: 10,
-    position: 'relative',
-  } as const,
+  appointmentPromoCard: { borderRadius: 24, borderCurve: 'continuous', padding: 16, backgroundColor: '#ECEAF8' },
   appointmentPromoRow: {
     flexDirection: 'row',
     padding: 14,
@@ -2277,19 +2042,11 @@ function stylesFactory(colors: any) {
     marginBottom: Theme.spacing.md,
     marginTop: 8,
   },
-  toolsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 14,
-    justifyContent: 'space-between',
-  } as const,
-  toolCard: {
-    width: (Dimensions.get('window').width - Theme.spacing.lg * 2 - 14) / 2,
-    borderRadius: Theme.borderRadius.lg,
-    padding: Theme.spacing.md,
-    alignItems: 'flex-start',
-    ...Theme.shadows.tertiary,
-  } as const,
+  toolsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 } as const,
+  toolCard: { width: '100%', minHeight: 140, borderRadius: 26, borderCurve: 'continuous', padding: 14, justifyContent: 'space-between', gap: 12 },
+  toolTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  toolPicture: { width: 60, height: 60, borderRadius: 20, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  toolGo: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   toolIconContainer: {
     width: 40,
     height: 40,
@@ -2328,11 +2085,11 @@ function stylesFactory(colors: any) {
     position: 'absolute',
     bottom: -4,
     right: -4,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F1ECE9',
     borderRadius: 8,
     padding: 3,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E8E1DD',
     justifyContent: 'center',
     alignItems: 'center',
   } as const,
@@ -2351,7 +2108,7 @@ function stylesFactory(colors: any) {
     justifyContent: 'center',
     alignItems: 'center',
     padding: Theme.spacing.lg,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+
   },
   modalContent: {
     width: '100%',
@@ -2364,14 +2121,14 @@ function stylesFactory(colors: any) {
   modalTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 24,
-    color: '#0F172A',
+    color: '#241509',
     textAlign: 'center',
     marginBottom: 8,
   },
   modalSubtitle: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 14,
-    color: '#64748B',
+    color: '#736B66',
     textAlign: 'center',
     marginBottom: 20,
     lineHeight: 20,
@@ -2385,7 +2142,7 @@ function stylesFactory(colors: any) {
   } as const,
   modalOptionCard: {
     width: '47%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FBF9F8',
     borderRadius: Theme.borderRadius.md,
     padding: Theme.spacing.md,
     alignItems: 'center',
@@ -2401,7 +2158,7 @@ function stylesFactory(colors: any) {
   modalOptionText: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 13,
-    color: '#334155',
+    color: '#4E3829',
     textAlign: 'center',
   },
   modalActions: {
@@ -2410,71 +2167,27 @@ function stylesFactory(colors: any) {
     marginTop: 20,
   } as const,
   // Safety Card styles
-  safetyCard: {
-    backgroundColor: '#FEF2F2',
-    borderRadius: Theme.borderRadius.lg,
-    padding: Theme.spacing.lg,
-    marginBottom: Theme.spacing.lg,
-    borderWidth: 1.5,
-    borderColor: '#FECACA',
-    ...Theme.shadows.secondary,
-  } as const,
+  safetyCard: { borderRadius: 20, borderCurve: 'continuous', paddingHorizontal: 10, marginBottom: 14, backgroundColor: '#FDEDEA' },
+  safetyToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
   safetyIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: '#FEE2E2',
     alignItems: 'center',
     justifyContent: 'center',
   } as const,
-  safetyTitle: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 16,
-    color: '#991B1B',
-    marginBottom: 2,
-  },
-  safetySubtitle: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 13,
-    color: '#B91C1C',
-    lineHeight: 18,
-  },
-  safetyActionsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
-  } as const,
-  safetyActionBtnPrimary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#DC2626',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  } as const,
-  safetyActionTextPrimary: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 12,
-    color: '#FFFFFF',
-  },
-  safetyActionBtnSecondary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  } as const,
-  safetyActionTextSecondary: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 12,
-    color: '#DC2626',
-  },
+  safetyTitle: { flex: 1, fontFamily: Theme.fontFamily.bold, fontSize: 14, color: '#991B1B' },
+  safetySubtitle: { fontFamily: Theme.fontFamily.medium, fontSize: 12, lineHeight: 17, color: '#7A2E2E', textAlign: 'center', marginTop: 2 },
+  safetyActionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingBottom: 10 },
+  safetyActionBtnPrimary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, width: '100%', minHeight: 36, backgroundColor: '#C62828' },
+  safetyActionTextPrimary: { fontFamily: Theme.fontFamily.bold, fontSize: 12, color: '#FFFFFF' },
+  safetyActionBtnSecondary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, flex: 1, minHeight: 32, paddingHorizontal: 4, backgroundColor: '#FFFFFF' },
+  safetyActionTextSecondary: { fontFamily: Theme.fontFamily.bold, fontSize: 11, color: '#1F2A24' },
+  companionRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 20 },
+  bubbleCard: { flex: 1, padding: 14, borderRadius: 20, borderCurve: 'continuous', backgroundColor: '#FFFFFF' },
+  bubbleLink: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
+  bubbleGo: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#33302D' },
   };
 }
 
@@ -2490,12 +2203,12 @@ function NotificationBell() {
       onPress={() => router.push("/(auth)/notifications" as any)}
       accessibilityRole="button"
       accessibilityLabel={t("notifications.centre.bellLabel", { count: unread?.count ?? 0 })}
-      style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderColor: "#E2E8F0", borderWidth: 1 }}
+      style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", borderWidth: 1.5, borderColor: "#33302D" }}
     >
-      <Ionicons name="notifications-outline" size={20} color={colors.text} />
+      <Ionicons name="notifications-outline" size={20} color="#33302D" />
       {label && (
-        <View style={{ position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: "#FFFFFF", fontSize: 10, fontFamily: Theme.fontFamily.bold }}>{label}</Text>
+        <View style={{ position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: "#FB9459", alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: "#33302D", fontSize: 10, fontFamily: Theme.fontFamily.bold }}>{label}</Text>
         </View>
       )}
     </TouchableOpacity>

@@ -1,15 +1,13 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TouchableOpacity, Dimensions, ViewStyle, TextStyle, Switch, Linking, TextInput, Modal, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, TouchableOpacity, ViewStyle, TextStyle, Switch, Linking, TextInput, KeyboardAvoidingView, Platform } from "react-native";
 import { useAppAuth } from "@/utils/auth";
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useThemeColors, useStyles } from "@/context/MoodThemeContext";
 import { Theme } from "@/constants/Theme";
-import { Button } from "@/components/ui/Button";
 import { Ionicons } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { PushStatusRow } from "@/components/PushStatusRow";
 import * as SecureStore from "expo-secure-store";
@@ -22,10 +20,14 @@ import { VoiceSettingsModal } from "@/components/voice/VoiceSettingsModal";
 import { EmotyPreferencesSection } from "@/components/profile/EmotyPreferencesSection";
 import { MyCounsellorSection } from "@/components/profile/MyCounsellorSection";
 import { CRISIS_RESOURCES, HELPLINE_DIAL_URL, EMERGENCY_DIAL_URL } from "@/common/crisisResources";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
+import { useAccount } from "@/utils/useAccount";
+import { PopupModal } from "@/components/ui/PopupModal";
 
-const { width } = Dimensions.get('window');
+const INK = "#33302D";
 
 export default function ProfileScreen() {
+  const bars = useSystemBarShade();
   const { logout, user, isAuthenticated, biometricsEnabled, setBiometricsEnabled } = useAppAuth();
   const { isAuthenticated: isConvexAuthed } = useConvexAuth();
   const isReady = Boolean(isAuthenticated && isConvexAuthed && user?.id);
@@ -34,7 +36,7 @@ export default function ProfileScreen() {
   const colors = useThemeColors();
   const styles = useStyles(stylesFactory);
 
-  const dbUser = useQuery(api.users.getByClerkId, isReady && userId ? { clerkId: userId } : "skip");
+  const dbUser = useAccount(isReady && userId ? { clerkId: userId } : "skip");
   // Own questionnaire totals for the personal data export (no ids, triage or flags).
   const exportScreenings = useQuery(api.screening.exportMyScreenings, isReady ? {} : "skip");
 
@@ -285,90 +287,44 @@ export default function ProfileScreen() {
   const email = dbUser.email || "No email";
   const initial = dbUser.alias ? dbUser.alias.charAt(0).toUpperCase() : "U";
 
+  const chevron = <Ionicons name="chevron-forward" size={16} color="#8A817A" />;
+  const switchColors = { trackColor: { false: "#D8D2CA", true: INK }, thumbColor: "#FFFFFF", activeThumbColor: "#FFFFFF" };
+
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={colors.backgroundGradient as any}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 160 }]} showsVerticalScrollIndicator={false}>
-        {/* Signature Header */}
+      <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <View style={styles.avatarWrapper}>
-            <LinearGradient
-              colors={[colors.primary, colors.secondary]}
-              style={styles.avatarGradient}
-            >
-              <Text style={styles.avatarText}>{initial}</Text>
-            </LinearGradient>
-            <View style={[styles.avatarGlow, { backgroundColor: colors.primary }]} />
+          <View style={[styles.blob, styles.blobTop]} />
+          <View style={[styles.blob, styles.blobLow]} />
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
           </View>
-          <Text style={styles.nameText}>{dbUser.alias || "User"}</Text>
-          <Text style={styles.emailText}>{email}</Text>
-          <Text style={[styles.headerMessage, { color: colors.primary }]}>{t("profile.headerStatus")}</Text>
+          <Text style={styles.nameText} accessibilityRole="header">{dbUser.alias || "User"}</Text>
+          {dbUser.email ? <Text style={styles.emailText}>{email}</Text> : null}
         </View>
+        <View style={styles.sheet} />
 
-        {/* Wellness Identity Section */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{t("profile.wellnessIdentityTitle")}</Text>
-            <Text style={styles.sectionSubtitle}>{t("profile.wellnessIdentitySubtitle")}</Text>
-          </View>
-
+          <Text style={styles.sectionTitle}>{t("profile.wellnessIdentityTitle")}</Text>
           <View style={styles.identityGrid}>
-            <IdentityCard
-              icon="leaf"
-              label={t("profile.personalStyle")}
-              color={colors.primary}
-              traits={wellnessProfile?.personality_traits}
-              loading={!wellnessProfile}
-              styles={styles}
-            />
-            <IdentityCard
-              icon="chatbubble"
-              label={t("profile.moodPattern")}
-              color={colors.secondary}
-              value={wellnessProfile?.mood_pattern}
-              loading={!wellnessProfile}
-              styles={styles}
-            />
-            <IdentityCard
-              icon="flash"
-              label={t("profile.energyPattern")}
-              color={colors.accent || "#FFB6C1"}
-              value={wellnessProfile?.energy_pattern}
-              loading={!wellnessProfile}
-              styles={styles}
-            />
-            <IdentityCard
-              icon="checkmark-circle"
-              label={t("profile.wellnessGoals")}
-              color={colors.warning || "#F59E0B"}
-              traits={wellnessProfile?.wellness_goals}
-              loading={!wellnessProfile}
-              styles={styles}
-            />
+            <IdentityCard icon="leaf" tint="#D9EFCB" label={t("profile.personalStyle")} traits={wellnessProfile?.personality_traits} loading={!wellnessProfile} styles={styles} />
+            <IdentityCard icon="chatbubble" tint="#ECEAF8" label={t("profile.moodPattern")} value={wellnessProfile?.mood_pattern} loading={!wellnessProfile} styles={styles} />
+            <IdentityCard icon="flash" tint="#FCE9AE" label={t("profile.energyPattern")} value={wellnessProfile?.energy_pattern} loading={!wellnessProfile} styles={styles} />
+            <IdentityCard icon="flag" tint="#FDE1D2" label={t("profile.wellnessGoals")} traits={wellnessProfile?.wellness_goals} loading={!wellnessProfile} styles={styles} />
           </View>
         </View>
 
         {/* Companion Customization Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t("profile.companionTitle")}</Text>
-          <View style={[styles.premiumCard, { padding: Theme.spacing.md }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
-                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary + '15', justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
-                  <EmotyAvatar gender={avatarGender} state="happy" size="sm" />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontFamily: Theme.fontFamily.bold, fontSize: 16, color: colors.text }} numberOfLines={1}>
-                    {avatarName}
-                  </Text>
-                  <Text style={{ fontFamily: Theme.fontFamily.medium, fontSize: 12, color: colors.textSecondary, marginTop: 2 }} numberOfLines={1}>
-                    {avatarGender === "male" ? t("profile.avatarBoy") : t("profile.avatarGirl")} • {activeLanguageOption.nativeName} • {t("profile.companionPersonalizedSubtitle")}
-                  </Text>
-                </View>
+          <View style={[styles.card, styles.cream]}>
+            <View style={styles.row}>
+              <View style={styles.companionFace}>
+                <EmotyAvatar gender={avatarGender} state="happy" size={52} interactive={false} />
+              </View>
+              <View style={styles.grow}>
+                <Text style={styles.companionName} numberOfLines={1}>{avatarName}</Text>
+                <Text style={styles.muted} numberOfLines={1}>{activeLanguageOption.nativeName}</Text>
               </View>
               <TouchableOpacity
                 onPress={() => {
@@ -377,72 +333,26 @@ export default function ProfileScreen() {
                   setSelectedLanguage(language);
                   setShowRenameModal(true);
                 }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  backgroundColor: colors.primary + '14',
-                  borderRadius: 12,
-                  flexShrink: 0,
-                }}
+                style={styles.pill}
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityLabel={t("profile.customizeCompanion")}
               >
-                <Ionicons name="sparkles" size={13} color={colors.primary} />
-                <Text style={{ fontFamily: Theme.fontFamily.bold, fontSize: 13, color: colors.primary }}>
-                  {t("profile.customizeCompanion")}
-                </Text>
+                <Text style={styles.pillText}>{t("profile.customizeCompanion")}</Text>
               </TouchableOpacity>
             </View>
-
-            <View style={styles.divider} />
-
-            {/* AI Voice Toggle Row */}
-            <View style={[styles.row, { paddingVertical: 4 }]}>
-              <View style={[styles.rowLeft, { flex: 1 }]}>
-                <Ionicons name="volume-high-outline" size={18} color={colors.textSecondary} style={styles.icon} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>{t("voice.enableVoice")}</Text>
-                  <Text style={{ fontFamily: Theme.fontFamily.medium, fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>
-                    {t("voice.enableVoiceDesc")}
-                  </Text>
-                </View>
-              </View>
-              <Switch
-                value={voiceEnabled}
-                onValueChange={setVoiceEnabled}
-                trackColor={{ false: "#767577", true: colors.primary }}
-                thumbColor={voiceEnabled ? colors.white : "#f4f3f4"}
-              />
+            <View style={styles.row}>
+              <RowIcon name="volume-high" tint="#FFFFFF" styles={styles} />
+              <Text style={[styles.label, styles.grow]}>{t("voice.enableVoice")}</Text>
+              <Switch value={voiceEnabled} onValueChange={setVoiceEnabled} accessibilityLabel={t("voice.enableVoice")} {...switchColors} />
             </View>
-
-            {/* Voice Selection Row */}
             {voiceEnabled && selectedVoice && (
-              <>
-                <View style={styles.divider} />
-                <TouchableOpacity
-                  style={[styles.row, { paddingVertical: 4 }]}
-                  onPress={() => setShowVoiceModal(true)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.rowLeft}>
-                    <Ionicons name="mic-outline" size={18} color={colors.primary} style={styles.icon} />
-                    <Text style={styles.label}>{t("voice.selectVoice")}</Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <View style={{ backgroundColor: colors.primary + '14', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-                      <Text style={{ fontFamily: Theme.fontFamily.bold, fontSize: 12, color: colors.primary }}>
-                        {t(`voice.${selectedVoice?.id}`, { defaultValue: selectedVoice?.displayName || "Voice" })}
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-                  </View>
-                </TouchableOpacity>
-              </>
+              <TouchableOpacity style={styles.row} onPress={() => setShowVoiceModal(true)} activeOpacity={0.7} accessibilityRole="button">
+                <RowIcon name="mic" tint="#FFFFFF" styles={styles} />
+                <Text style={[styles.label, styles.grow]}>{t("voice.selectVoice")}</Text>
+                <Text style={styles.value}>{t(`voice.${selectedVoice?.id}`, { defaultValue: selectedVoice?.displayName || "Voice" })}</Text>
+                {chevron}
+              </TouchableOpacity>
             )}
           </View>
         </View>
@@ -455,190 +365,73 @@ export default function ProfileScreen() {
 
         {/* Account Details Section */}
         <View style={styles.section}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Theme.spacing.md }}>
-            <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>{t("profile.accountDetailsTitle")}</Text>
-            <TouchableOpacity
-              onPress={handleOpenEditProfile}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                backgroundColor: colors.primary + '14',
-                borderRadius: 10,
-              }}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={t("profile.editProfile")}
-            >
-              <Ionicons name="create-outline" size={14} color={colors.primary} />
-              <Text style={{ fontFamily: Theme.fontFamily.bold, fontSize: 12, color: colors.primary }}>
-                {t("profile.editProfile")}
-              </Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.sectionTitle}>{t("profile.accountDetailsTitle")}</Text>
+            <TouchableOpacity onPress={handleOpenEditProfile} style={styles.pill} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t("profile.editProfile")}>
+              <Text style={styles.pillText}>{t("profile.editProfile")}</Text>
             </TouchableOpacity>
           </View>
-          <View style={styles.premiumCard}>
-            <DetailRow icon="person-outline" label={t("profile.nameLabel")} value={dbUser.alias || dbUser.full_name || "-"} colors={colors} styles={styles} />
-            <View style={styles.divider} />
-            <DetailRow icon="calendar-outline" label={t("profile.age")} value={dbUser.age?.toString() || "-"} colors={colors} styles={styles} />
-            <View style={styles.divider} />
-            <DetailRow icon="school-outline" label={t("profile.campus")} value={dbUser.campus || "-"} colors={colors} styles={styles} />
-            <View style={styles.divider} />
-            <DetailRow icon="business-outline" label={t("profile.department")} value={dbUser.department || "-"} colors={colors} styles={styles} />
-            <View style={styles.divider} />
-            <DetailRow icon="ribbon-outline" label={t("profile.yearLabel")} value={dbUser.year || "-"} colors={colors} styles={styles} />
-            <View style={styles.divider} />
-            <DetailRow
-              icon="male-female-outline"
-              label={t("profile.genderLabel")}
-              value={dbUser.gender ? (t(`profile.gender_${dbUser.gender}`, { defaultValue: dbUser.gender })) : "-"}
-              colors={colors}
-              styles={styles}
-            />
-            <View style={styles.divider} />
-            <DetailRow
-              icon="call-outline"
-              label={t("profile.emergencyContact")}
-              value={dbUser.emergencyContactName || "-"}
-              subValue={dbUser.emergencyContactPhone || undefined}
-              colors={colors}
-              styles={styles}
-            />
+          <View style={styles.card}>
+            <DetailRow icon="person" label={t("profile.nameLabel")} value={dbUser.alias || dbUser.full_name || "-"} styles={styles} />
+            <DetailRow icon="calendar" label={t("profile.age")} value={dbUser.age?.toString() || "-"} styles={styles} />
+            <DetailRow icon="school" label={t("profile.campus")} value={dbUser.campus || "-"} styles={styles} />
+            <DetailRow icon="business" label={t("profile.department")} value={dbUser.department || "-"} styles={styles} />
+            <DetailRow icon="ribbon" label={t("profile.yearLabel")} value={dbUser.year || "-"} styles={styles} />
+            <DetailRow icon="male-female" label={t("profile.genderLabel")} value={dbUser.gender ? t(`profile.gender_${dbUser.gender}`, { defaultValue: dbUser.gender }) : "-"} styles={styles} />
+            <DetailRow icon="call" label={t("profile.emergencyContact")} value={dbUser.emergencyContactName || "-"} subValue={dbUser.emergencyContactPhone || undefined} styles={styles} />
+            <DetailRow icon="time" label={t("profile.lastLogin")} value={dbUser.lastLoginAt ? new Date(dbUser.lastLoginAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : t("profile.justNow")} styles={styles} />
           </View>
         </View>
 
-        {/* Sessions Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("profile.sessionsTitle")}</Text>
-          <View style={styles.premiumCard}>
-            <DetailRow
-              icon="time-outline"
-              label={t("profile.lastLogin")}
-              value={dbUser.lastLoginAt ? new Date(dbUser.lastLoginAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : t("profile.justNow")}
-              colors={colors}
-              styles={styles}
-            />
-          </View>
-        </View>
-
-        {/* Settings & Security Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t("profile.settingsTitle")}</Text>
-          <View style={styles.premiumCard}>
+          <View style={styles.card}>
             <View style={styles.row}>
-              <View style={styles.rowLeft}>
-                <Ionicons name="finger-print-outline" size={18} color={colors.textSecondary} style={styles.icon} />
-                <Text style={styles.label}>{t("profile.biometricLogin")}</Text>
-              </View>
-              <Switch
-                value={biometricsEnabled}
-                onValueChange={handleToggleBiometrics}
-                trackColor={{ false: "#767577", true: colors.primary }}
-                thumbColor={biometricsEnabled ? colors.white : "#f4f3f4"}
-              />
+              <RowIcon name="finger-print" styles={styles} />
+              <Text style={[styles.label, styles.grow]}>{t("profile.biometricLogin")}</Text>
+              <Switch value={biometricsEnabled} onValueChange={handleToggleBiometrics} accessibilityLabel={t("profile.biometricLogin")} {...switchColors} />
             </View>
-            <View style={styles.divider} />
-            <TouchableOpacity
-              style={styles.row}
-              onPress={() => setShowLanguageModal(true)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.rowLeft}>
-                <Ionicons name="globe-outline" size={18} color={colors.textSecondary} style={styles.icon} />
-                <Text style={styles.label}>{t("profile.language")}</Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.value}>{activeLanguageOption.nativeName}</Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-              </View>
+            <TouchableOpacity style={styles.row} onPress={() => setShowLanguageModal(true)} activeOpacity={0.7} accessibilityRole="button">
+              <RowIcon name="globe" styles={styles} />
+              <Text style={[styles.label, styles.grow]}>{t("profile.language")}</Text>
+              <Text style={styles.value}>{activeLanguageOption.nativeName}</Text>
+              {chevron}
             </TouchableOpacity>
-            <View style={styles.divider} />
-            <TouchableOpacity
-              style={styles.row}
-              onPress={() => router.push("/(auth)/feedback" as any)}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-            >
-              <View style={styles.rowLeft}>
-                <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.textSecondary} style={styles.icon} />
-                <Text style={styles.label}>{t("feedback.profileRow")}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+            <TouchableOpacity style={styles.row} onPress={() => router.push("/(auth)/feedback" as any)} activeOpacity={0.7} accessibilityRole="button">
+              <RowIcon name="chatbox-ellipses" styles={styles} />
+              <Text style={[styles.label, styles.grow]}>{t("feedback.profileRow")}</Text>
+              {chevron}
             </TouchableOpacity>
-            <View style={styles.divider} />
             <PushStatusRow />
+            <TouchableOpacity style={styles.row} onPress={handleExportData} disabled={isExporting} activeOpacity={0.7} accessibilityRole="button" accessibilityHint={t("profile.exportDesc")}>
+              <RowIcon name="download" styles={styles} />
+              <Text style={[styles.label, styles.grow]}>{isExporting ? t("profile.exportingBtn") : t("profile.exportPersonalData")}</Text>
+              {chevron}
+            </TouchableOpacity>
           </View>
         </View>
 
-        {/* Help & Support Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("profile.crisisTitle")}</Text>
-          <TouchableOpacity
-            style={styles.crisisCard}
-            onPress={handleCrisisCall}
-            activeOpacity={0.8}
-          >
-            <View style={styles.crisisHeader}>
-              <View style={styles.crisisIconCircle}>
-                <Ionicons name="call" size={18} color={colors.error || "#EF4444"} />
-              </View>
-              <Text style={styles.crisisTitle}>{t("profile.crisisTitle")}</Text>
-            </View>
-            <Text style={styles.crisisDesc}>
-              {t("profile.crisisDesc")}
-            </Text>
-            <View style={styles.crisisButton}>
-              <Text style={styles.crisisButtonText}>{t("profile.getHelpNow")}</Text>
-              <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* Data Management Export Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("profile.dataManagementTitle")}</Text>
-          <View style={[styles.premiumCard, { padding: Theme.spacing.md }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <View style={[styles.iconCircleMini, { backgroundColor: colors.primary + '12' }]}>
-                <Ionicons name="document-text-outline" size={16} color={colors.primary} />
-              </View>
-              <Text style={styles.managementTitle}>{t("profile.exportPersonalData")}</Text>
-            </View>
-            <Text style={styles.managementDesc}>
-              {t("profile.exportDesc")}
-            </Text>
-            <Button
-              title={isExporting ? t("profile.exportingBtn") : t("profile.exportBtn")}
-              onPress={handleExportData}
-              variant="outline"
-              size="sm"
-              disabled={isExporting}
-              icon={<Ionicons name="download-outline" size={16} color={colors.primary} />}
-              style={styles.exportBtn}
-              textStyle={{ color: colors.primary, fontSize: 13, fontFamily: Theme.fontFamily.bold }}
-            />
+        {/* Help & Support */}
+        <TouchableOpacity style={styles.crisisCard} onPress={handleCrisisCall} activeOpacity={0.8} accessibilityRole="button" accessibilityHint={t("profile.crisisDesc")}>
+          <RowIcon name="call" tint="#FFFFFF" styles={styles} />
+          <Text style={[styles.label, styles.grow]}>{t("profile.crisisTitle")}</Text>
+          <View style={styles.pill}>
+            <Text style={styles.pillText}>{t("profile.getHelpNow")}</Text>
           </View>
-        </View>
+        </TouchableOpacity>
 
-        <View style={{ height: 20 }} />
-        <Button
-          title={t("profile.signOutBtn")}
-          onPress={handleSignOut}
-          variant="outline"
-          style={styles.signOutBtn}
-          textStyle={{ color: colors.error }}
-          icon={<Ionicons name="log-out-outline" size={20} color={colors.error} />}
-        />
-
-        <View style={{ height: 20 }} />
+        <TouchableOpacity style={styles.signOut} onPress={handleSignOut} activeOpacity={0.7} accessibilityRole="button">
+          <Ionicons name="log-out-outline" size={18} color="#B4432F" />
+          <Text style={styles.signOutText}>{t("profile.signOutBtn")}</Text>
+        </TouchableOpacity>
       </ScrollView>
+      {bars.shade("#D9EFCB", "#FDFBF6")}
 
       {/* CUSTOMIZE COMPANION MODAL */}
-      <Modal
+      <PopupModal
         visible={showRenameModal}
-        transparent
-        animationType="fade"
+
+
         onRequestClose={() => setShowRenameModal(false)}
       >
         <KeyboardAvoidingView
@@ -646,7 +439,7 @@ export default function ProfileScreen() {
           style={styles.renameModalOverlay}
         >
           <View style={styles.renameModalCard}>
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 540 }} contentContainerStyle={{ paddingBottom: 4 }}>
+            <ScrollView bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} style={{ maxHeight: 540 }} contentContainerStyle={{ paddingBottom: 4 }}>
               <View style={{ alignItems: 'center', marginBottom: 16 }}>
                 <EmotyAvatar gender={selectedGender} state="happy" size="md" />
               </View>
@@ -671,7 +464,7 @@ export default function ProfileScreen() {
                     paddingHorizontal: 8,
                     borderRadius: 12,
                     borderWidth: 2,
-                    borderColor: selectedGender === 'female' ? colors.primary : '#E2E8F0',
+                    borderColor: selectedGender === 'female' ? colors.primary : '#E8E1DD',
                     backgroundColor: selectedGender === 'female' ? colors.primary + '14' : colors.surface,
                   }}
                   onPress={() => setSelectedGender('female')}
@@ -700,7 +493,7 @@ export default function ProfileScreen() {
                     paddingHorizontal: 8,
                     borderRadius: 12,
                     borderWidth: 2,
-                    borderColor: selectedGender === 'male' ? colors.primary : '#E2E8F0',
+                    borderColor: selectedGender === 'male' ? colors.primary : '#E8E1DD',
                     backgroundColor: selectedGender === 'male' ? colors.primary + '14' : colors.surface,
                   }}
                   onPress={() => setSelectedGender('male')}
@@ -753,7 +546,7 @@ export default function ProfileScreen() {
                         paddingHorizontal: 12,
                         borderRadius: 12,
                         borderWidth: 1.5,
-                        borderColor: isSelected ? colors.primary : '#E2E8F0',
+                        borderColor: isSelected ? colors.primary : '#E8E1DD',
                         backgroundColor: isSelected ? colors.primary + '14' : colors.surface,
                       }}
                       activeOpacity={0.8}
@@ -788,7 +581,7 @@ export default function ProfileScreen() {
 
               <View style={styles.renameBtnRow}>
                 <TouchableOpacity
-                  style={[styles.renameCancelBtn, { borderColor: '#E2E8F0' }]}
+                  style={[styles.renameCancelBtn, { borderColor: '#E8E1DD' }]}
                   onPress={() => setShowRenameModal(false)}
                 >
                   <Text style={[styles.renameCancelBtnText, { color: colors.textSecondary }]}>{t("common.cancel")}</Text>
@@ -804,13 +597,13 @@ export default function ProfileScreen() {
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
-      </Modal>
+      </PopupModal>
 
       {/* LANGUAGE SELECTOR MODAL */}
-      <Modal
+      <PopupModal
         visible={showLanguageModal}
-        transparent
-        animationType="fade"
+
+
         onRequestClose={() => setShowLanguageModal(false)}
       >
         <View style={styles.renameModalOverlay}>
@@ -842,7 +635,7 @@ export default function ProfileScreen() {
                       paddingVertical: 12,
                       paddingHorizontal: 16,
                       borderRadius: 14,
-                      backgroundColor: isSelected ? colors.primary + '12' : '#F8FAFC',
+                      backgroundColor: isSelected ? colors.primary + '12' : '#FBF9F8',
                       borderWidth: 1.5,
                       borderColor: isSelected ? colors.primary : 'transparent',
                     }}
@@ -877,13 +670,13 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* EDIT PROFILE MODAL */}
-      <Modal
+      <PopupModal
         visible={showEditProfileModal}
-        transparent
-        animationType="fade"
+
+
         onRequestClose={() => {
           if (!isSavingProfile) setShowEditProfileModal(false);
         }}
@@ -916,7 +709,7 @@ export default function ProfileScreen() {
               </View>
             )}
 
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }} contentContainerStyle={{ paddingBottom: 16 }}>
+            <ScrollView bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }} contentContainerStyle={{ paddingBottom: 16 }}>
               {/* Alias / Full Name */}
               <View style={styles.editFieldGroup}>
                 <Text style={styles.editFieldLabel}>{t("profile.nameLabel")} *</Text>
@@ -1054,7 +847,7 @@ export default function ProfileScreen() {
 
             <View style={styles.editBtnRow}>
               <TouchableOpacity
-                style={[styles.renameCancelBtn, { borderColor: '#E2E8F0' }]}
+                style={[styles.renameCancelBtn, { borderColor: '#E8E1DD' }]}
                 onPress={() => setShowEditProfileModal(false)}
                 disabled={isSavingProfile}
                 accessibilityRole="button"
@@ -1079,7 +872,7 @@ export default function ProfileScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
-      </Modal>
+      </PopupModal>
 
       {/* VOICE SETTINGS MODAL */}
       <VoiceSettingsModal
@@ -1090,65 +883,42 @@ export default function ProfileScreen() {
   );
 }
 
-function IdentityCard({ icon, label, color, traits, value, loading, styles }: any) {
+/** "Build daily habits" reads as "Habits" on the small card. */
+const shortTrait = (trait: string) => {
+  const words = trait.replace(/^(build|practice|explore|maintain)\s+(daily\s+)?/i, "");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+function IdentityCard({ icon, tint, label, traits, value, loading, styles }: any) {
   return (
-    <View style={[styles.idCard, { borderColor: color + '20', borderWidth: 1.5 }]}>
-      <View style={[styles.idIconBox, { backgroundColor: color + '12' }]}>
-        <Ionicons name={icon} size={18} color={color} />
-      </View>
+    <View style={[styles.idCard, { backgroundColor: tint }]}>
+      <RowIcon name={icon} tint="#FFFFFF" styles={styles} />
       <Text style={styles.idLabel}>{label}</Text>
       {loading ? (
-        <ActivityIndicator size="small" color={color} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
+        <ActivityIndicator size="small" color={INK} />
       ) : (
-        <View style={styles.idContent}>
-          {traits ? (
-            traits.map((t: string, i: number) => (
-              <View key={i} style={styles.idTraitRow}>
-                <Ionicons name="checkmark" size={11} color={color} />
-                <Text style={styles.idValueText}>{t}</Text>
-              </View>
-            ))
-          ) : (
-            <Text style={styles.idValueTextMain}>{value}</Text>
-          )}
-        </View>
+        <Text style={styles.idValue}>{traits ? traits.map(shortTrait).join("\n") : value}</Text>
       )}
     </View>
   );
 }
 
-function DetailRow({
-  icon,
-  label,
-  value,
-  subValue,
-  colors,
-  styles,
-}: {
-  icon: any;
-  label: string;
-  value: string;
-  subValue?: string;
-  colors: any;
-  styles: any;
-}) {
+function RowIcon({ name, tint = "#F3EFE9", styles }: { name: any; tint?: string; styles: any }) {
+  return (
+    <View style={[styles.rowIcon, { backgroundColor: tint }]}>
+      <Ionicons name={name} size={16} color={INK} />
+    </View>
+  );
+}
+
+function DetailRow({ icon, label, value, subValue, styles }: { icon: any; label: string; value: string; subValue?: string; styles: any }) {
   return (
     <View style={styles.row}>
-      <View style={styles.rowLeft}>
-        <Ionicons name={icon} size={18} color={colors.textSecondary} style={styles.icon} />
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-      </View>
+      <RowIcon name={icon} styles={styles} />
+      <Text style={styles.label} numberOfLines={1}>{label}</Text>
       <View style={styles.rowRight}>
-        <Text style={styles.value} numberOfLines={1}>
-          {value}
-        </Text>
-        {subValue ? (
-          <Text style={styles.subValue} numberOfLines={1}>
-            {subValue}
-          </Text>
-        ) : null}
+        <Text style={styles.value} numberOfLines={1}>{value}</Text>
+        {subValue ? <Text style={styles.muted} numberOfLines={1}>{subValue}</Text> : null}
       </View>
     </View>
   );
@@ -1158,262 +928,45 @@ function stylesFactory(colors: any) {
   return {
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: "#FDFBF6",
   } as ViewStyle,
-  content: {
-    padding: Theme.spacing.lg,
-    paddingTop: 60,
-  } as ViewStyle,
-  header: {
-    alignItems: "center",
-    marginBottom: Theme.spacing.xl,
-  } as ViewStyle,
-  avatarWrapper: {
-    position: 'relative',
-    marginBottom: Theme.spacing.lg,
-  } as ViewStyle,
-  avatarGradient: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 2,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  } as ViewStyle,
-  avatarGlow: {
-    position: 'absolute',
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    opacity: 0.15,
-    ...Theme.shadows.premium,
-    zIndex: 1,
-  } as ViewStyle,
-  avatarText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 34,
-    color: colors.white,
-  } as TextStyle,
-  nameText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 26,
-    color: colors.text,
-    marginBottom: 2,
-  } as TextStyle,
-  emailText: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginBottom: 10,
-  } as TextStyle,
-  headerMessage: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 13,
-    letterSpacing: 0.5,
-  } as TextStyle,
-  section: {
-    marginBottom: Theme.spacing.xl,
-  } as ViewStyle,
-  sectionHeader: {
-    marginBottom: Theme.spacing.md,
-    marginLeft: 4,
-  } as ViewStyle,
-  sectionTitle: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 11,
-    color: colors.textMuted,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  } as TextStyle,
-  sectionSubtitle: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 12,
-    color: colors.textMuted,
-  } as TextStyle,
-  identityGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  } as ViewStyle,
-  idCard: {
-    width: (width - Theme.spacing.lg * 2 - 12) / 2,
-    backgroundColor: colors.white,
-    borderRadius: Theme.borderRadius.lg,
-    padding: 14,
-    ...Theme.shadows.tertiary,
-  } as ViewStyle,
-  idIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10,
-  } as ViewStyle,
-  idLabel: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 9,
-    color: colors.textMuted,
-    letterSpacing: 0.5,
-  } as TextStyle,
-  idContent: {
-    marginTop: 6,
-    gap: 4,
-  } as ViewStyle,
-  idTraitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  } as ViewStyle,
-  idValueText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 12,
-    color: colors.text,
-  } as TextStyle,
-  idValueTextMain: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 15,
-    color: colors.text,
-  } as TextStyle,
-  premiumCard: {
-    backgroundColor: colors.white,
-    borderRadius: Theme.borderRadius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.03)',
-    ...Theme.shadows.tertiary,
-    overflow: 'hidden',
-  } as ViewStyle,
-  iconCircleMini: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  } as ViewStyle,
-  managementTitle: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 14,
-    color: colors.text,
-  } as TextStyle,
-  managementDesc: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 11,
-    color: colors.textSecondary,
-    lineHeight: 16,
-  } as TextStyle,
-  exportBtn: {
-    marginTop: Theme.spacing.md,
-    width: '100%',
-    borderRadius: Theme.borderRadius.md,
-    borderColor: colors.primary + '30',
-    minHeight: 48,
-    paddingVertical: 12,
-  } as ViewStyle,
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    gap: 12,
-  } as ViewStyle,
-  rowLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexShrink: 0,
-    maxWidth: "52%",
-  } as ViewStyle,
-  rowRight: {
-    alignItems: "flex-end",
-    justifyContent: "center",
-    flex: 1,
-  } as ViewStyle,
-  icon: {
-    marginRight: 12,
-  } as TextStyle,
-  label: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 14,
-    color: colors.text,
-  } as TextStyle,
-  value: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: "right",
-  } as TextStyle,
-  subValue: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
-    textAlign: "right",
-  } as TextStyle,
-  divider: {
-    height: 1,
-    backgroundColor: 'rgba(0,0,0,0.03)',
-    marginHorizontal: 14,
-  } as ViewStyle,
-  signOutBtn: {
-    borderColor: 'rgba(239, 68, 68, 0.2)',
-    borderRadius: Theme.borderRadius.lg,
-    marginTop: 10,
-  } as ViewStyle,
-  crisisCard: {
-    backgroundColor: colors.white,
-    borderRadius: Theme.borderRadius.lg,
-    padding: Theme.spacing.md,
-    borderWidth: 1.5,
-    borderColor: (colors.error || '#EF4444') + '30',
-    ...Theme.shadows.tertiary,
-  } as ViewStyle,
-  crisisHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 8,
-  } as ViewStyle,
-  crisisIconCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: (colors.error || '#EF4444') + '12',
-    justifyContent: 'center',
-    alignItems: 'center',
-  } as ViewStyle,
-  crisisTitle: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 14,
-    color: colors.error || '#EF4444',
-  } as TextStyle,
-  crisisDesc: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 11,
-    color: colors.textSecondary,
-    lineHeight: 16,
-    marginBottom: 12,
-  } as TextStyle,
-  crisisButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.error || '#EF4444',
-    paddingVertical: 8,
-    borderRadius: Theme.borderRadius.md,
-    gap: 6,
-  } as ViewStyle,
-  crisisButtonText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 12,
-    color: '#FFFFFF',
-  } as TextStyle,
+  content: { paddingHorizontal: 20, paddingBottom: 110 } as ViewStyle,
+  header: { alignItems: "center", marginHorizontal: -20, paddingTop: 56, paddingBottom: 48, backgroundColor: "#D9EFCB", overflow: "hidden" } as ViewStyle,
+  blob: { position: "absolute", borderRadius: 999 } as ViewStyle,
+  blobTop: { width: 200, height: 200, top: -90, right: -60, backgroundColor: "#C6E4B2" } as ViewStyle,
+  blobLow: { width: 160, height: 160, bottom: -80, left: -50, backgroundColor: "#EAF5E0" } as ViewStyle,
+  sheet: { height: 28, marginTop: -28, marginBottom: 4, marginHorizontal: -20, backgroundColor: "#FDFBF6", borderTopLeftRadius: 28, borderTopRightRadius: 28 } as ViewStyle,
+  avatar: { width: 84, height: 84, borderRadius: 42, alignItems: "center", justifyContent: "center", backgroundColor: INK, borderWidth: 4, borderColor: "#FFFFFF", marginBottom: 10 } as ViewStyle,
+  avatarText: { fontFamily: Theme.fontFamily.bold, fontSize: 32, color: "#FFFFFF" } as TextStyle,
+  nameText: { fontFamily: Theme.fontFamily.bold, fontSize: 26, color: INK } as TextStyle,
+  emailText: { fontFamily: Theme.fontFamily.medium, fontSize: 13, color: "#4F5A48" } as TextStyle,
+  section: { marginBottom: 24 } as ViewStyle,
+  sectionTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 18, color: INK, marginBottom: 10 } as TextStyle,
+  titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 } as ViewStyle,
+  identityGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 } as ViewStyle,
+  idCard: { width: "48.5%", alignItems: "center", borderRadius: 20, borderCurve: "continuous", padding: 10 } as ViewStyle,
+  idLabel: { fontFamily: Theme.fontFamily.medium, fontSize: 12, color: "#5B544E", marginTop: 4, textAlign: "center" } as TextStyle,
+  idValue: { fontFamily: Theme.fontFamily.bold, fontSize: 13, lineHeight: 17, color: INK, textAlign: "center" } as TextStyle,
+  card: { backgroundColor: "#FFFFFF", borderRadius: 26, borderCurve: "continuous", borderWidth: 1, borderColor: "#ECE7DD", paddingVertical: 6 } as ViewStyle,
+  cream: { backgroundColor: "#FBF0D6", borderColor: "#F3DFA8" } as ViewStyle,
+  companionFace: { width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" } as ViewStyle,
+  companionName: { fontFamily: Theme.fontFamily.bold, fontSize: 17, color: INK } as TextStyle,
+  pill: { minHeight: 36, justifyContent: "center", paddingHorizontal: 14, borderRadius: 18, backgroundColor: INK } as ViewStyle,
+  pillText: { fontFamily: Theme.fontFamily.bold, fontSize: 12, color: "#FFFFFF" } as TextStyle,
+  row: { flexDirection: "row", alignItems: "center", minHeight: 52, paddingVertical: 8, paddingHorizontal: 14, gap: 12 } as ViewStyle,
+  rowIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" } as ViewStyle,
+  rowRight: { flex: 1, alignItems: "flex-end" } as ViewStyle,
+  grow: { flex: 1, minWidth: 0 } as const,
+  label: { fontFamily: Theme.fontFamily.bold, fontSize: 14, color: INK } as TextStyle,
+  value: { fontFamily: Theme.fontFamily.medium, fontSize: 14, color: "#6B655F", textAlign: "right" } as TextStyle,
+  muted: { fontFamily: Theme.fontFamily.medium, fontSize: 12, color: "#6B655F" } as TextStyle,
+  crisisCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 26, backgroundColor: "#FDE1D2" } as ViewStyle,
+  signOut: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, marginTop: 12, borderRadius: 24, borderWidth: 1.5, borderColor: "#B4432F" } as ViewStyle,
+  signOutText: { fontFamily: Theme.fontFamily.bold, fontSize: 14, color: "#B4432F" } as TextStyle,
   // Rename Modal Styles
   renameModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+
     justifyContent: 'center',
     alignItems: 'center',
     padding: Theme.spacing.xl,
@@ -1449,7 +1002,7 @@ function stylesFactory(colors: any) {
     paddingVertical: 12,
     fontSize: 15,
     fontFamily: Theme.fontFamily.medium,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FBF9F8',
     marginBottom: 20,
   } as TextStyle,
   renameBtnRow: {
@@ -1483,7 +1036,7 @@ function stylesFactory(colors: any) {
   // Edit Profile Modal Styles
   editProfileModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+
     justifyContent: 'center',
     alignItems: 'center',
     padding: Theme.spacing.md,
@@ -1538,13 +1091,13 @@ function stylesFactory(colors: any) {
   } as TextStyle,
   editInput: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E8E1DD',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 14,
     fontFamily: Theme.fontFamily.medium,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FBF9F8',
     color: colors.text,
   } as TextStyle,
   genderChip: {
@@ -1552,8 +1105,8 @@ function stylesFactory(colors: any) {
     paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#E8E1DD',
+    backgroundColor: '#FBF9F8',
   } as ViewStyle,
   genderChipText: {
     fontFamily: Theme.fontFamily.medium,
@@ -1566,7 +1119,7 @@ function stylesFactory(colors: any) {
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F1ECE9',
   } as ViewStyle,
   };
 }

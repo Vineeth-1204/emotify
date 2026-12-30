@@ -75,7 +75,7 @@ export function LoadingVideoProvider({ children }: { children: React.ReactNode }
           <VideoView
             player={player}
             style={StyleSheet.absoluteFill}
-            allowsFullscreen={false}
+            fullscreenOptions={{ enable: false }}
             nativeControls={false}
           />
         </View>

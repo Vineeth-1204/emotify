@@ -8,7 +8,6 @@ import {
   Pressable,
   Alert,
   Dimensions,
-  Modal,
   Animated,
   ActivityIndicator,
   BackHandler,
@@ -96,11 +95,14 @@ import {
 } from "@/common/emotionTaxonomy";
 import { validateContextualPrimary } from "@/common/phase6EmotionEntry";
 import { useLanguage } from "@/context/LanguageContext";
+import { ElasticNumber } from "@/components/ui/ElasticNumber";
 import {
   PRIMARY_EMOTION_CARD_DESCRIPTIONS,
   PRIMARY_EMOTION_CARD_MIN_HEIGHT,
   primaryEmotionCardSelectedColors,
 } from "@/common/primaryEmotionCardLayout";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
+import { PopupModal } from "@/components/ui/PopupModal";
 
 // Phase 3: SecureStore key for pending post-session state (JPMR/Reframe navigate away, then return)
 const P3_PENDING_KEY = "emotion_map_phase3_pending";
@@ -190,7 +192,7 @@ function IntensitySelector({ value, onChange, activeColor, tone }: IntensitySele
         </TouchableOpacity>
 
         <View style={styles.valueDisplay}>
-          <Text style={[styles.intensityNum, { color: level.color }]}>{value}</Text>
+          <ElasticNumber value={value} style={[styles.intensityNum, { color: level.color }]} />
           <Text style={[styles.intensityLabel, { color: level.color }]}>{level.text}</Text>
         </View>
 
@@ -222,6 +224,7 @@ function IntensitySelector({ value, onChange, activeColor, tone }: IntensitySele
 }
 
 export default function EmotionMapScreen() {
+  const bars = useSystemBarShade();
   const { t } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -787,7 +790,7 @@ export default function EmotionMapScreen() {
       case "grounding":
         return <GroundingIcon size={32} color="#16A34A" />;
       case "reframe":
-        return <JournalActivityIcon size={32} color="#A855F7" />;
+        return <JournalActivityIcon size={32} color="#6B4C38" />;
       case "microgoals":
         return <HabitMicrogoalIcon size={32} color="#F59E0B" />;
       default:
@@ -805,10 +808,10 @@ export default function EmotionMapScreen() {
   // The figure is feedback only: it shows the regions behind the chosen sensations, or the
   // region Help me notice is on. It is not a picker.
   const regionFill = (region: BodyRegion) => {
-    if (isNoticing) return HELP_ME_NOTICE_STEPS[noticeIndex!].region === region ? figureColor : "#E2E8F0";
+    if (isNoticing) return HELP_ME_NOTICE_STEPS[noticeIndex!].region === region ? figureColor : "#E8E1DD";
     if (sensationRegions.includes(region)) return figureColor;
     if (sensationWholeBody) return figureColor + "55";
-    return "#E2E8F0";
+    return "#E8E1DD";
   };
 
   // Resolve breathing protocol from registry using approved active protocols only.
@@ -822,12 +825,12 @@ export default function EmotionMapScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#F4F3FF", "#E0DBFF"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={["#F7F4F2", "#F7F4F2"]} style={StyleSheet.absoluteFill} />
 
-      <ScrollView
+      <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never"
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top + 20, 68), paddingBottom: Math.max(insets.bottom, 12) + 96 },
+          { paddingTop: Math.max(insets.top + 20, 68), paddingBottom: Math.max(insets.bottom, 12) + 12 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -950,7 +953,9 @@ export default function EmotionMapScreen() {
                         <View
                           style={[
                             styles.primaryBadge,
-                            isSelected && { backgroundColor: emotion.themeColor, borderColor: emotion.themeColor },
+                            // Hidden rather than removed, so picking a card doesn't change its height
+                            !isSelected && { opacity: 0 },
+                            isSelected &&{ backgroundColor: emotion.themeColor, borderColor: emotion.themeColor },
                           ]}
                         >
                           {isSelected && (
@@ -1361,7 +1366,7 @@ export default function EmotionMapScreen() {
                     <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.fallbackActivityCard} onPress={() => handleFallbackIntervention("jpmr")} activeOpacity={0.85}>
-                    <View style={[styles.fallbackIconBox, { backgroundColor: "#EDE9FE" }]}><MuscleRelaxActivityIcon size={28} color={Colors.secondary} /></View>
+                    <View style={[styles.fallbackIconBox, { backgroundColor: "#EEF1E4" }]}><MuscleRelaxActivityIcon size={28} color={Colors.secondary} /></View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.fallbackActivityTitle}>Try something calming</Text>
                       <Text style={styles.fallbackActivitySub}>Release tension with guided relaxation</Text>
@@ -1811,8 +1816,8 @@ export default function EmotionMapScreen() {
           </View>
         )}
 
-        <View style={{ height: 100 }} />
       </ScrollView>
+      {bars.shade("#F7F4F2")}
 
       {activeTab === "log" && step === 1 && (
         <View style={[styles.primaryFooter, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -1826,10 +1831,10 @@ export default function EmotionMapScreen() {
       )}
 
       {/* Phase 3 — Guided Breathing Modal (inline, completion → step 7) */}
-      <Modal
+      <PopupModal
         visible={showBreathingModal}
-        transparent={true}
-        animationType="fade"
+
+
         onRequestClose={() => setShowBreathingModal(false)}
       >
         <View style={styles.modalOverlay}>
@@ -1852,19 +1857,19 @@ export default function EmotionMapScreen() {
             />
           </View>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* Phase 3 — Grounding Modal (inline, completion → step 7) */}
-      <Modal
+      <PopupModal
         visible={showGroundingModal}
-        transparent={true}
-        animationType="fade"
+
+
         onRequestClose={() => setShowGroundingModal(false)}
       >
         <View style={styles.modalOverlay}>
           <BlurView intensity={95} tint="dark" style={StyleSheet.absoluteFill} />
           <View style={[styles.breathingContainer, { backgroundColor: "#FFFFFF", borderRadius: 20, padding: 8, maxWidth: 380, width: "94%", maxHeight: "90%" }]}>
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 12 }} showsVerticalScrollIndicator={false}>
+            <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 12 }} showsVerticalScrollIndicator={false}>
               <SensoryGroundingPlayer
                 protocol={SENSORY_54321_PROTOCOL}
                 mode="interactive"
@@ -1882,7 +1887,7 @@ export default function EmotionMapScreen() {
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* Phase 5 — Guided Meditation Player Modal (inline, completion → step 7) */}
       <MeditationPlayerModal
@@ -1957,11 +1962,11 @@ const styles = StyleSheet.create({
   },
   emotySpeechBubble: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     padding: Theme.spacing.md,
     borderRadius: Theme.borderRadius.lg,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   emotySpeechText: {
     fontFamily: Theme.fontFamily.bold,
@@ -1989,9 +1994,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: Theme.borderRadius.xl,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 2,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     alignItems: "center",
     justifyContent: "flex-start",
     ...Theme.shadows.tertiary,
@@ -2041,7 +2046,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 6,
     borderWidth: 1,
-    borderColor: "#CBD5E1",
+    borderColor: "#D6CFCB",
     backgroundColor: "#FFFFFF",
   },
   primaryFooter: {
@@ -2049,7 +2054,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     backgroundColor: Colors.white,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: "#E8E1DD",
   },
 
   // Level 2: Secondary Emotions
@@ -2068,9 +2073,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: Theme.borderRadius.full,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   secondaryChipSelected: {
     borderColor: Colors.primary,
@@ -2094,8 +2099,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: Theme.borderRadius.lg,
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
+    borderColor: "#E8E1DD",
+    backgroundColor: "#FBF9F8",
     marginBottom: 10,
   },
   meaningText: {
@@ -2134,7 +2139,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#E8E1DD",
   },
 
   grid: {
@@ -2150,9 +2155,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: Theme.borderRadius.full,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   emotionChipSelected: {
     borderColor: Colors.primary,
@@ -2196,9 +2201,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: 16,
     borderRadius: Theme.borderRadius.lg,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   strongestCardSelected: {
     borderColor: Colors.primary,
@@ -2236,7 +2241,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F1ECE9",
     justifyContent: "center",
     alignItems: "center",
     ...Theme.shadows.tertiary,
@@ -2290,19 +2295,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   gridCircleUnselected: {
-    backgroundColor: "#F8FAFC",
-    borderColor: "#E2E8F0",
+    backgroundColor: "#FBF9F8",
+    borderColor: "#E8E1DD",
   },
   gridCircleText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: Theme.fontSize.md,
   },
   interventionCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF0D6",
     borderRadius: Theme.borderRadius.lg,
     padding: Theme.spacing.lg,
     borderWidth: 1.5,
-    borderColor: Colors.primary + "30",
+    borderColor: "#F3DFA8",
     marginVertical: Theme.spacing.md,
   },
   interventionHeader: {
@@ -2319,7 +2324,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   interventionTitle: {
     flex: 1,
@@ -2339,13 +2344,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: Colors.primary + "15",
+    backgroundColor: "#FFFFFF",
   },
   durationPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: Colors.primary + "10",
+    backgroundColor: "#FFFFFF",
   },
   pillTagText: {
     flexShrink: 1,
@@ -2386,8 +2391,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: Theme.borderRadius.lg,
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    backgroundColor: Colors.white,
+    borderColor: "#D9D4F3",
+    backgroundColor: "#ECEAF8",
   },
   meditationRowPressed: {
     transform: [{ scale: 0.98 }],
@@ -2398,7 +2403,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: Colors.primary + "12",
+    backgroundColor: "#FFFFFF",
   },
   meditationTextCol: {
     flex: 1,
@@ -2467,7 +2472,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: "#EEF2FF",
+    backgroundColor: "#F1ECE9",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -2496,7 +2501,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     borderRadius: Theme.borderRadius.md,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   filterBtnActive: {
     backgroundColor: Colors.primary,
@@ -2583,7 +2588,7 @@ const styles = StyleSheet.create({
   freqBarBg: {
     flex: 1,
     height: 12,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F1ECE9",
     borderRadius: 6,
     overflow: "hidden",
   },
@@ -2604,7 +2609,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: "#F1ECE9",
   },
   logEmotion: {
     fontFamily: Theme.fontFamily.bold,
@@ -2664,8 +2669,8 @@ const styles = StyleSheet.create({
     borderColor: "#86EFAC",
   },
   postCheckSame: {
-    backgroundColor: "#F8FAFC",
-    borderColor: "#CBD5E1",
+    backgroundColor: "#FBF9F8",
+    borderColor: "#D6CFCB",
   },
   postCheckWorse: {
     backgroundColor: "#FFF7ED",
@@ -2706,9 +2711,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: Theme.borderRadius.full,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   reassessEmotionChipActive: {
     backgroundColor: Colors.primary,
@@ -2730,9 +2735,9 @@ const styles = StyleSheet.create({
   anchorCard: {
     padding: 12,
     borderRadius: Theme.borderRadius.lg,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   anchorHeaderRow: {
     flexDirection: "row",
@@ -2754,11 +2759,11 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   reassessSummaryCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderRadius: Theme.borderRadius.lg,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     marginVertical: Theme.spacing.md,
   },
   reassessSummaryRow: {
@@ -2803,7 +2808,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 12,
     borderRadius: Theme.borderRadius.lg,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F1ECE9",
   },
   branchSecondaryText: {
     fontFamily: Theme.fontFamily.bold,

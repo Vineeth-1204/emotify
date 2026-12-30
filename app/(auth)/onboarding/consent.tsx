@@ -1,21 +1,27 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
-import { Button } from "@/components/ui/Button";
 import { useAppAuth } from "@/utils/auth";
 import { useQuery, useConvexAuth } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { OnboardingShell, Card, ONBOARDING as C } from "@/components/ui/OnboardingShell";
+import { useAccount } from "@/utils/useAccount";
+
+const TERMS = [
+  { icon: "clipboard-outline", title: "Data Collection", body: "We collect responses to standardized wellbeing questionnaires to personalize your experience and, where appropriate, connect you with support services." },
+  { icon: "lock-closed-outline", title: "Confidentiality", body: "Your data is stored securely and will not be shared with third parties without your explicit consent, except where there is a risk of harm." },
+  { icon: "hand-left-outline", title: "Voluntary Participation", body: "Your use of this app is entirely voluntary. You may withdraw at any time by deleting your account." },
+  { icon: "medkit-outline", title: "Limitations", body: "This app does not provide medical diagnoses or replace professional mental health services." },
+] as const;
 
 export default function ConsentScreen() {
   const router = useRouter();
   const { user, isAuthenticated } = useAppAuth();
   const { isAuthenticated: isConvexAuthed } = useConvexAuth();
   const isReady = Boolean(isAuthenticated && isConvexAuthed && user?.id);
-  const dbUser = useQuery(api.users.getByClerkId, isReady ? { clerkId: user!.id } : "skip");
+  const dbUser = useAccount(isReady ? { clerkId: user!.id } : "skip");
 
   const [agreed, setAgreed] = useState(false);
 
@@ -27,148 +33,57 @@ export default function ConsentScreen() {
     }
   }, [dbUser]);
 
-  const insets = useSafeAreaInsets();
-
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: Math.max(20, insets.top),
-          paddingBottom: Math.max(20, insets.bottom + 20),
-        }
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={styles.step}>Step 1 of 3</Text>
-      <Text style={styles.title}>Informed Consent</Text>
-      <Text style={styles.subtitle}>
-        Please read and agree to the following before continuing.
-      </Text>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Data Collection</Text>
-        <Text style={styles.body}>
-          We collect responses to standardized wellbeing questionnaires to
-          personalize your experience and, where appropriate, connect you with
-          support services.
-        </Text>
-
-        <Text style={styles.sectionTitle}>Confidentiality</Text>
-        <Text style={styles.body}>
-          Your data is stored securely and will not be shared with third parties
-          without your explicit consent, except where there is a risk of harm.
-        </Text>
-
-        <Text style={styles.sectionTitle}>Voluntary Participation</Text>
-        <Text style={styles.body}>
-          Your use of this app is entirely voluntary. You may withdraw at any
-          time by deleting your account.
-        </Text>
-
-        <Text style={styles.sectionTitle}>Limitations</Text>
-        <Text style={styles.body}>
-          This app does not provide medical diagnoses or replace professional
-          mental health services.
-        </Text>
-      </View>
-
+    <OnboardingShell
+      step={2}
+      bg="#ECEAF8"
+      decor="right"
+      title="Informed Consent"
+      subtitle="Please read and agree to the following before continuing."
+      pinned={
       <TouchableOpacity
-        style={styles.checkboxRow}
+        style={[styles.agree, agreed && styles.agreeOn]}
         onPress={() => setAgreed(!agreed)}
         activeOpacity={0.7}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: agreed }}
       >
-        <View style={[styles.checkbox, agreed && styles.checkboxChecked]}>
-          {agreed && <Ionicons name="checkmark" size={16} color={Colors.white} />}
+        <View style={[styles.checkbox, agreed && styles.checkboxOn]}>
+          {agreed && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
         </View>
-        <Text style={styles.checkboxLabel}>
-          I have read and agree to the above terms
-        </Text>
+        <Text style={styles.agreeText}>I have read and agree to the above terms</Text>
       </TouchableOpacity>
-
-      <Button
-        title="Continue"
-        onPress={() =>
-          router.replace("/(auth)/onboarding/emergency")
-        }
-        disabled={!agreed}
-        size="lg"
-        style={{ marginTop: Theme.spacing.lg }}
-      />
-    </ScrollView>
+      }
+      button={{ title: "Continue", onPress: () => router.replace("/(auth)/onboarding/emergency"), disabled: !agreed }}
+    >
+      <Card style={styles.sheet}>
+        {TERMS.map((term, i) => (
+          <View key={term.title} style={[styles.term, i > 0 && styles.rule]}>
+            <View style={styles.icon}>
+              <Ionicons name={term.icon} size={20} color="#4B4490" />
+            </View>
+            <View style={styles.termText}>
+              <Text style={styles.sectionTitle}>{term.title}</Text>
+              <Text style={styles.body}>{term.body}</Text>
+            </View>
+          </View>
+        ))}
+      </Card>
+    </OnboardingShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: Theme.spacing.xl, paddingTop: 60 },
-  step: {
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: Theme.fontSize.xs,
-    color: Colors.primary,
-    textTransform: "uppercase",
-    letterSpacing: 1.5,
-    marginBottom: Theme.spacing.sm,
-  },
-  title: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.xxl,
-    color: Colors.text,
-    marginBottom: Theme.spacing.xs,
-  },
-  subtitle: {
-    fontFamily: Theme.fontFamily.regular,
-    fontSize: Theme.fontSize.md,
-    color: Colors.textSecondary,
-    marginBottom: Theme.spacing.xl,
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: Theme.borderRadius.lg,
-    padding: Theme.spacing.lg,
-    marginBottom: Theme.spacing.lg,
-  },
-  sectionTitle: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: Theme.fontSize.md,
-    color: Colors.text,
-    marginTop: Theme.spacing.md,
-    marginBottom: Theme.spacing.xs,
-  },
-  body: {
-    fontFamily: Theme.fontFamily.regular,
-    fontSize: Theme.fontSize.sm,
-    color: Colors.textSecondary,
-    lineHeight: 22,
-  },
-  checkboxRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Theme.spacing.md,
-  },
-  checkbox: {
-    width: 26,
-    height: 26,
-    borderRadius: Theme.borderRadius.sm,
-    borderWidth: 2,
-    borderColor: Colors.textMuted,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkboxChecked: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  checkmark: {
-    color: Colors.white,
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  checkboxLabel: {
-    fontFamily: Theme.fontFamily.regular,
-    fontSize: Theme.fontSize.md,
-    color: Colors.text,
-    flex: 1,
-  },
+  sheet: { backgroundColor: "#FFFFFF", borderRadius: 24 },
+  term: { flexDirection: "row", gap: 16, paddingVertical: 16 },
+  rule: { borderTopWidth: 1, borderTopColor: "#ECEAF8" },
+  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#ECEAF8", alignItems: "center", justifyContent: "center" },
+  termText: { flex: 1 },
+  sectionTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 16, color: C.ink, marginBottom: 4 },
+  body: { fontFamily: Theme.fontFamily.medium, fontSize: 14, lineHeight: 22, color: C.muted },
+  agree: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 24, borderWidth: 1.5, borderColor: "#C9C5EA", backgroundColor: "#FFFFFF" },
+  agreeOn: { borderColor: C.green },
+  checkbox: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: C.muted, alignItems: "center", justifyContent: "center" },
+  checkboxOn: { backgroundColor: C.green, borderColor: C.green },
+  agreeText: { flex: 1, fontFamily: Theme.fontFamily.bold, fontSize: 15, color: C.ink },
 });

@@ -10,6 +10,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { MOBILE_DESTINATION_ROUTES, isNotificationDestination } from "@/common/notificationRoutes";
 import { notificationIcon, relativeTime } from "@/common/notificationCentre";
 import { Theme } from "@/constants/Theme";
+import { initialWindowMetrics } from "react-native-safe-area-context";
 
 const PAGE_SIZE = 20;
 
@@ -65,7 +66,7 @@ function NotificationCentre() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }, { paddingBottom: initialWindowMetrics?.insets.bottom ?? 0 }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
           <Ionicons name="arrow-back" size={24} color={colors.text} />
@@ -92,7 +93,7 @@ function NotificationCentre() {
           <Text style={[styles.empty, { color: colors.textSecondary }]}>{t("notifications.centre.empty")}</Text>
         </View>
       ) : (
-        <FlatList
+        <FlatList bounces={false} overScrollMode="never"
           data={results}
           keyExtractor={(n) => String(n._id)}
           contentContainerStyle={styles.list}
@@ -106,7 +107,7 @@ function NotificationCentre() {
               accessibilityLabel={`${item.read ? "" : t("notifications.centre.unread") + ", "}${item.title}. ${item.message}`}
               style={[
                 styles.item,
-                { backgroundColor: item.read ? colors.surface : colors.primary + "12", borderColor: item.read ? "#E2E8F0" : colors.primary + "40" },
+                { backgroundColor: item.read ? colors.surface : colors.primary + "12", borderColor: item.read ? "#E8E1DD" : colors.primary + "40" },
               ]}
             >
               <Ionicons name={notificationIcon(item.type) as any} size={22} color={item.read ? colors.textSecondary : colors.primary} />
@@ -131,7 +132,7 @@ function NotificationCentre() {
               <TouchableOpacity onPress={() => loadMore(PAGE_SIZE)} style={styles.loadMore} accessibilityRole="button">
                 <Text style={{ color: colors.primary, fontFamily: Theme.fontFamily.medium }}>{t("notifications.centre.loadMore")}</Text>
               </TouchableOpacity>
-            ) : null
+            ) : undefined
           }
         />
       )}

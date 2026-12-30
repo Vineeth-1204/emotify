@@ -1,8 +1,8 @@
-import { Audio, AVPlaybackStatus } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { AudioPlayerStatus } from './types';
 
 class EmotifyAudioPlayer {
-  private currentSound: Audio.Sound | null = null;
+  private currentSound: AudioPlayer | null = null;
   private status: AudioPlayerStatus = 'idle';
   private onStatusChangeListeners: Set<(status: AudioPlayerStatus) => void> = new Set();
   private isAudioModeConfigured = false;
@@ -10,12 +10,12 @@ class EmotifyAudioPlayer {
   private async ensureAudioMode() {
     if (this.isAudioModeConfigured) return;
     try {
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        staysActiveInBackground: false,
-        playsInSilentModeIOS: true,
-        shouldDuckAndroid: true,
-        playThroughEarpieceAndroid: false,
+      await setAudioModeAsync({
+        allowsRecording: false,
+        shouldPlayInBackground: false,
+        playsInSilentMode: true,
+        interruptionMode: 'duckOthers',
+        shouldRouteThroughEarpiece: false,
       });
       this.isAudioModeConfigured = true;
     } catch (e) {
@@ -51,8 +51,8 @@ class EmotifyAudioPlayer {
       try {
         const sound = this.currentSound;
         this.currentSound = null;
-        await sound.stopAsync();
-        await sound.unloadAsync();
+        sound.pause();
+        sound.remove();
       } catch (err) {
         // Ignore unload errors if already unloaded
       }
@@ -63,7 +63,7 @@ class EmotifyAudioPlayer {
   public async pauseAudio(): Promise<void> {
     if (this.currentSound && this.status === 'playing') {
       try {
-        await this.currentSound.pauseAsync();
+        this.currentSound.pause();
         this.setStatus('paused');
       } catch (err) {
         console.warn('Failed to pause audio:', err);
@@ -74,7 +74,7 @@ class EmotifyAudioPlayer {
   public async resumeAudio(): Promise<void> {
     if (this.currentSound && this.status === 'paused') {
       try {
-        await this.currentSound.playAsync();
+        this.currentSound.play();
         this.setStatus('playing');
       } catch (err) {
         console.warn('Failed to resume audio:', err);
@@ -93,33 +93,24 @@ class EmotifyAudioPlayer {
     this.setStatus('loading');
 
     try {
-      const { sound } = await Audio.Sound.createAsync(
-        { uri },
-        { shouldPlay: true, progressUpdateIntervalMillis: 200 },
-        (playbackStatus: AVPlaybackStatus) => {
-          if (!playbackStatus.isLoaded) {
-            if (playbackStatus.error) {
-              console.warn('Playback status error:', playbackStatus.error);
-              this.setStatus('error');
-              onError?.(playbackStatus.error);
-            }
-            return;
-          }
-
-          if (playbackStatus.isPlaying) {
-            if (this.status !== 'playing') {
-              this.setStatus('playing');
-            }
-          } else if (playbackStatus.didJustFinish) {
-            this.setStatus('idle');
-            this.currentSound = null;
-            sound.unloadAsync().catch(() => {});
-            onFinish?.();
-          }
-        }
-      );
-
+      const sound = createAudioPlayer({ uri }, { updateInterval: 200 });
       this.currentSound = sound;
+      sound.addListener('playbackStatusUpdate', (playback) => {
+        if (this.currentSound !== sound) return;
+        if (playback.error) {
+          console.warn('Playback status error:', playback.error);
+          this.setStatus('error');
+          onError?.(playback.error);
+        } else if (playback.didJustFinish) {
+          this.setStatus('idle');
+          this.currentSound = null;
+          sound.remove();
+          onFinish?.();
+        } else if (playback.playing && this.status !== 'playing') {
+          this.setStatus('playing');
+        }
+      });
+      sound.play();
       this.setStatus('playing');
     } catch (err) {
       console.warn('Failed to load or play audio:', err);

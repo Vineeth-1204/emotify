@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
@@ -14,6 +13,8 @@ import { Theme } from '@/constants/Theme';
 import { useVoice } from '@/context/VoiceContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { VoiceConfig } from '@/constants/Voices';
+import { initialWindowMetrics } from "react-native-safe-area-context";
+import { PopupModal, Sheet, SheetScroll } from "@/components/ui/PopupModal";
 
 interface VoiceSettingsModalProps {
   visible: boolean;
@@ -60,10 +61,10 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ visible,
   };
 
   return (
-    <Modal
+    <PopupModal
       visible={visible}
-      transparent
-      animationType="slide"
+
+
       onRequestClose={handleClose}
     >
       <View style={styles.overlay}>
@@ -72,10 +73,10 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ visible,
           activeOpacity={1}
           onPress={handleClose}
         />
-        <View style={[styles.sheetContainer, { backgroundColor: colors.white }]}>
+        <Sheet style={[styles.sheetContainer, { backgroundColor: colors.white }]} handle={false}>
           {/* Header handle */}
           <View style={styles.handleContainer}>
-            <View style={[styles.handle, { backgroundColor: colors.border || '#E2E8F0' }]} />
+            <View style={[styles.handle, { backgroundColor: colors.border || '#E8E1DD' }]} />
           </View>
 
           {/* Modal Header */}
@@ -98,7 +99,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ visible,
           </View>
 
           {/* Voice List */}
-          <ScrollView
+          <SheetScroll bounces={false} overScrollMode="never"
             style={styles.voiceList}
             contentContainerStyle={styles.voiceListContent}
             showsVerticalScrollIndicator={false}
@@ -230,7 +231,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ visible,
                         {
                           borderColor: isSelected
                             ? colors.primary
-                            : colors.textMuted || '#CBD5E1',
+                            : colors.textMuted || '#D6CFCB',
                         },
                       ]}
                       onPress={() => handleSelectVoice(voice.id)}
@@ -248,7 +249,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ visible,
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </SheetScroll>
 
           {/* Bottom Done Button */}
           <View style={styles.footer}>
@@ -260,26 +261,25 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ visible,
               <Text style={styles.doneBtnText}>{t('voice.saveVoice')}</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Sheet>
       </View>
-    </Modal>
+    </PopupModal>
   );
 };
 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+
     justifyContent: 'flex-end',
   },
   sheetContainer: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 12,
-    paddingBottom: 28,
+
     maxHeight: '80%',
-    ...Theme.shadows.primary,
-  },
+    ...Theme.shadows.primary, paddingBottom: 8 + (initialWindowMetrics?.insets.bottom ?? 0) },
   handleContainer: {
     alignItems: 'center',
     paddingVertical: 4,

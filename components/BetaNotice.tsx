@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as SecureStore from "expo-secure-store";
 import { useLanguage } from "@/context/LanguageContext";
 import { Theme } from "@/constants/Theme";
 import { CRISIS_RESOURCES, EMERGENCY_DIAL_URL, HELPLINE_DIAL_URL } from "@/common/crisisResources";
 import { BETA_NOTICE_KEY, isBetaBuild } from "@/common/beta";
+import { PopupModal } from "@/components/ui/PopupModal";
 
 /**
  * Shown once per install on a beta build, before anything else: what a test version means,
@@ -31,10 +32,10 @@ export function BetaNotice() {
   const points = ["testVersion", "whoSees", "notTherapy", "feedback"] as const;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => {}}>
+    <PopupModal visible onRequestClose={() => {}}>
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityViewIsModal>
-          <ScrollView contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
+          <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
             <View style={styles.badge}>
               <Text style={styles.badgeText}>BETA</Text>
             </View>
@@ -43,7 +44,7 @@ export function BetaNotice() {
             </Text>
             {points.map((p) => (
               <View key={p} style={styles.point}>
-                <Ionicons name="checkmark-circle" size={18} color="#6366F1" style={{ marginTop: 1 }} />
+                <Ionicons name="checkmark-circle" size={18} color="#33302D" style={{ marginTop: 1 }} />
                 <Text style={styles.pointText}>{t(`beta.notice.${p}`)}</Text>
               </View>
             ))}
@@ -70,7 +71,7 @@ export function BetaNotice() {
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </PopupModal>
   );
 }
 
@@ -85,7 +86,7 @@ export function BetaBadge() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(15,15,26,0.6)", justifyContent: "center", padding: 20 },
+  backdrop: { flex: 1, justifyContent: "center", padding: 20 },
   card: { backgroundColor: "#FFFFFF", borderRadius: 20, padding: 22, maxHeight: "90%", gap: 16 },
   badge: { alignSelf: "flex-start", backgroundColor: "#F59E0B", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { color: "#FFFFFF", fontFamily: Theme.fontFamily.bold, fontSize: 11, letterSpacing: 1 },
@@ -96,6 +97,6 @@ const styles = StyleSheet.create({
   crisisTitle: { fontFamily: Theme.fontFamily.bold, fontSize: 14, color: "#991B1B" },
   crisisRow: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
   crisisText: { flex: 1, fontFamily: Theme.fontFamily.medium, fontSize: 14, lineHeight: 20, color: "#7F1D1D" },
-  button: { backgroundColor: "#6366F1", borderRadius: 14, paddingVertical: 14, alignItems: "center" },
+  button: { backgroundColor: "#33302D", borderRadius: 14, paddingVertical: 14, alignItems: "center" },
   buttonText: { color: "#FFFFFF", fontFamily: Theme.fontFamily.bold, fontSize: 16 },
 });

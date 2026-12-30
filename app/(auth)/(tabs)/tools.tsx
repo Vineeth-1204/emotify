@@ -77,9 +77,13 @@ function ToolHubCard({
   );
 }
 
+import { Doodle } from "@/components/svg/Doodle";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
+
 export default function ToolsScreen() {
   const router = useRouter();
   const colors = useThemeColors();
+  const bars = useSystemBarShade();
   const styles = useStyles(stylesFactory);
   const { t } = useLanguage();
   const { avatarName } = useAvatar();
@@ -99,7 +103,7 @@ export default function ToolsScreen() {
       id: "emotion-map",
       title: t("tools.howImFeelingTitle"),
       description: t("tools.howImFeelingDesc"),
-      renderIcon: (color: string) => <MindfulnessActivityIcon size={26} color={color} />,
+      renderIcon: () => <Doodle name="head" size={56} wash="#A18FFF" />,
       route: "/(auth)/tools/emotion-map" as const,
       color: colors.primary,
       category: "mindfulness",
@@ -119,7 +123,7 @@ export default function ToolsScreen() {
       id: "morning-affirmation",
       title: t("tools.morningAffirmationTitle"),
       description: t("tools.morningAffirmationDesc"),
-      renderIcon: (color: string) => <Ionicons name="sunny-outline" size={26} color={color} />,
+      renderIcon: () => <Doodle name="sun" size={56} wash="#FFCE5C" />,
       route: "/(auth)/tools/morning-affirmation" as const,
       color: "#F59E0B",
       category: "mindfulness",
@@ -129,9 +133,9 @@ export default function ToolsScreen() {
       id: "evening-gratitude",
       title: t("tools.eveningGratitudeTitle"),
       description: t("tools.eveningGratitudeDesc"),
-      renderIcon: (color: string) => <Ionicons name="moon-outline" size={26} color={color} />,
+      renderIcon: () => <Doodle name="moon" size={56} wash="#A18FFF" />,
       route: "/(auth)/tools/evening-gratitude" as const,
-      color: "#6366F1",
+      color: "#33302D",
       category: "mindfulness",
       categoryText: t("tools.eveningGratitudeTag"),
     },
@@ -139,7 +143,7 @@ export default function ToolsScreen() {
       id: "jpmr",
       title: t("tools.jpmrTitle"),
       description: t("tools.jpmrDesc"),
-      renderIcon: (color: string) => <MuscleRelaxActivityIcon size={26} color={color} />,
+      renderIcon: () => <Doodle name="lotus" size={56} wash="#FF8A5B" />,
       route: "/(auth)/tools/jpmr" as const,
       color: colors.secondary,
       category: "relaxation",
@@ -149,7 +153,7 @@ export default function ToolsScreen() {
       id: "grounding",
       title: t("tools.groundingTitle"),
       description: t("tools.groundingDesc"),
-      renderIcon: (color: string) => <GroundingIcon size={26} color={color} />,
+      renderIcon: () => <Doodle name="pebbles" size={56} wash="#9BB168" />,
       route: "/(auth)/tools/grounding" as const,
       color: "#16A34A",
       category: "mindfulness",
@@ -159,7 +163,7 @@ export default function ToolsScreen() {
       id: "reframe",
       title: t("tools.reframeTitle"),
       description: t("tools.reframeDesc"),
-      renderIcon: (color: string) => <JournalActivityIcon size={26} color={color} />,
+      renderIcon: () => <Doodle name="notebook" size={56} wash="#A18FFF" />,
       route: "/(auth)/tools/reframe" as const,
       color: colors.accent || "#FFB6C1",
       category: "cognitive",
@@ -169,7 +173,7 @@ export default function ToolsScreen() {
       id: "microgoals",
       title: t("tools.microgoalsTitle"),
       description: t("tools.microgoalsDesc"),
-      renderIcon: (color: string) => <HabitMicrogoalIcon size={26} color={color} />,
+      renderIcon: () => <Doodle name="sprout" size={56} wash="#9BB168" />,
       route: "/(auth)/tools/microgoals" as const,
       color: colors.warning || "#F59E0B",
       category: "habits",
@@ -179,7 +183,7 @@ export default function ToolsScreen() {
       id: "appointments",
       title: t("tools.appointmentsTitle"),
       description: t("tools.appointmentsDesc"),
-      renderIcon: (color: string) => <CounsellorBadgeIcon size={26} color={color} />,
+      renderIcon: () => <Doodle name="mug" size={56} wash="#FF8A5B" />,
       route: "/(auth)/tools/appointments" as const,
       color: colors.success || "#10b981",
       category: "sessions",
@@ -198,14 +202,14 @@ export default function ToolsScreen() {
         style={StyleSheet.absoluteFill}
       />
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 160 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" contentContainerStyle={[styles.content, { paddingBottom: 90 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.title}>{t("tools.title")}</Text>
           <Text style={styles.subtitle}>{t("tools.subtitle")}</Text>
         </View>
 
         {/* Categories Bar */}
-        <ScrollView
+        <ScrollView bounces={false} overScrollMode="never"
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryScroll}
@@ -260,6 +264,7 @@ export default function ToolsScreen() {
 
         <View style={{ height: 20 }} />
       </ScrollView>
+      {bars.shade(colors.backgroundGradient[0], colors.backgroundGradient[colors.backgroundGradient.length - 1])}
     </View>
   );
 }
@@ -306,7 +311,7 @@ function stylesFactory(colors: any) {
     borderRadius: Theme.borderRadius.full,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#E8E1DD',
     ...Theme.shadows.tertiary,
   } as ViewStyle,
   categoryText: {

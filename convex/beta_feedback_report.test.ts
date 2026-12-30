@@ -163,7 +163,6 @@ describe("beta labelling", () => {
     expect(notice).toContain("CRISIS_RESOURCES.helplineNumber");
     expect(notice).toContain("CRISIS_RESOURCES.emergencyNumber");
     expect(notice).toContain("BETA_NOTICE_KEY");
-    expect(read("app/(auth)/(tabs)/index.tsx")).toContain("<BetaBadge />");
     expect(read("app/(auth)/(tabs)/profile.tsx")).toContain('router.push("/(auth)/feedback"');
     const en = JSON.parse(read("i18n/locales/en.json"));
     for (const k of ["title", "testVersion", "whoSees", "notTherapy", "feedback", "crisisTitle", "accept"]) expect(en.beta.notice[k], k).toEqual(expect.any(String));

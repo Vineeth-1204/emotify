@@ -36,6 +36,7 @@ import { useAvatar } from "@/context/AvatarContext";
 import { EmotyAvatar, AvatarState } from "@/components/avatar/EmotyAvatar";
 import { CalmPointToken } from "@/components/svg/system";
 import { getLocalDateString } from "@/utils/date";
+import { initialWindowMetrics } from "react-native-safe-area-context";
 
 type FlowStep = "loading" | "suggesting" | "performing" | "reflection" | "reinforced" | "deferred" | "all_completed";
 
@@ -277,9 +278,9 @@ export default function EmotyGoalScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: initialWindowMetrics?.insets.bottom ?? 0 }]}>
       <LinearGradient
-        colors={["#F8FAFC", "#EEF2FF", "#F1F5F9"]}
+        colors={["#FBF9F8", "#F1ECE9", "#F1ECE9"]}
         style={StyleSheet.absoluteFill}
       />
 
@@ -298,7 +299,7 @@ export default function EmotyGoalScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView
+      <ScrollView bounces={false} overScrollMode="never"
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: insets.bottom + 32 },
@@ -472,7 +473,7 @@ export default function EmotyGoalScreen() {
                   disabled={isSubmitting}
                   style={[
                     styles.reflectionOptionBtn,
-                    { borderColor: colors.border || "#E2E8F0" },
+                    { borderColor: colors.border || "#E8E1DD" },
                   ]}
                   activeOpacity={0.8}
                   accessibilityRole="button"
@@ -663,19 +664,19 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   emotyLeadText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 18,
-    color: "#1E293B",
+    color: "#3B2416",
     textAlign: "center",
     lineHeight: 24,
   },
   emotySubLeadText: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 14,
-    color: "#64748B",
+    color: "#736B66",
     textAlign: "center",
     marginTop: 4,
     lineHeight: 20,
@@ -688,7 +689,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 24,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -707,14 +708,14 @@ const styles = StyleSheet.create({
   goalTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 20,
-    color: "#0F172A",
+    color: "#241509",
     textAlign: "center",
     marginBottom: 8,
   },
   goalDescription: {
     fontFamily: Theme.fontFamily.regular,
     fontSize: 15,
-    color: "#475569",
+    color: "#5F4A3C",
     textAlign: "center",
     lineHeight: 22,
   },
@@ -726,7 +727,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 24,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -736,14 +737,14 @@ const styles = StyleSheet.create({
   inProgressGoalTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 19,
-    color: "#0F172A",
+    color: "#241509",
     textAlign: "center",
     marginBottom: 8,
   },
   inProgressGoalDesc: {
     fontFamily: Theme.fontFamily.regular,
     fontSize: 15,
-    color: "#64748B",
+    color: "#736B66",
     textAlign: "center",
     lineHeight: 22,
   },
@@ -800,7 +801,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    shadowColor: "#4F46E5",
+    shadowColor: "#33302D",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,

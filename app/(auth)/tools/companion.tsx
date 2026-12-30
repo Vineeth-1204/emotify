@@ -6,31 +6,29 @@ import {
   FlatList,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   Alert,
   Keyboard,
   Animated,
   Dimensions,
-  Modal,
   Clipboard,
   Share,
   ScrollView,
   Linking,
 } from "react-native";
 import { useRouter } from "expo-router";
+import Reanimated from "react-native-reanimated";
+import { useKeyboardLift } from "@/components/ui/useKeyboardLift";
 import { useQuery, useMutation, useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useAppAuth } from "@/utils/auth";
 import { Theme } from "@/constants/Theme";
 import { useThemeColors, useActiveEmotion } from "@/context/MoodThemeContext";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import * as Speech from "expo-speech";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BlurView } from "expo-blur";
 import { useAvatar } from "@/context/AvatarContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useDictation, useDictationField } from "@/hooks/useDictation";
@@ -44,6 +42,8 @@ import { classifyServerSafety } from "@/convex/emotySafety";
 import { CRISIS_RESOURCES, HELPLINE_DIAL_URL } from "@/common/crisisResources";
 import { type EmotyAction } from "@/convex/emotyContract";
 import { getEmotyPresence } from "@/common/emotyPresence";
+import { initialWindowMetrics } from "react-native-safe-area-context";
+import { PopupModal, Sheet } from "@/components/ui/PopupModal";
 
 const { width } = Dimensions.get("window");
 
@@ -53,7 +53,7 @@ const REACTION_TYPES = [
   { id: "like", icon: "thumbs-up", color: "#3B82F6" },
   { id: "spark", icon: "sparkles", color: "#F59E0B" },
   { id: "care", icon: "happy", color: "#10B981" },
-  { id: "saved", icon: "bookmark", color: "#8B5CF6" },
+  { id: "saved", icon: "bookmark", color: "#6B4C38" },
 ];
 
 // Crisis patterns for Priority 1 Safety invariant
@@ -181,6 +181,7 @@ export default function AICompanionScreen() {
   const router = useRouter();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
+  const keyboardLift = useKeyboardLift();
   const activeEmotion = useActiveEmotion();
   const { user } = useAppAuth();
 
@@ -207,7 +208,7 @@ export default function AICompanionScreen() {
   } = useVoice();
 
   const flatListRef = useRef<FlatList>(null);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [inputVal, setInputVal] = useState("");
   const [isAiLoading, setIsAiLoading] = useState(false);
   // On-device voice-to-text into the message box (never sent automatically).
@@ -403,7 +404,7 @@ export default function AICompanionScreen() {
       nextMsg.role !== item.role ||
       nextMsg.createdAt - item.createdAt > 5 * 60 * 1000;
 
-    const showAiAvatar = !isUser;
+    const showAiAvatar = !isUser && isGroupEnd;
     const activeReaction = reactions[item.messageId];
     const reactionDef = REACTION_TYPES.find((r) => r.id === activeReaction);
 
@@ -437,12 +438,7 @@ export default function AICompanionScreen() {
           ]}
         >
           {isUser ? (
-            <LinearGradient
-              colors={[colors.primary, colors.primaryDark || "#5E3BFF"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.bubble, styles.userBubble]}
-            >
+            <View style={[styles.bubble, styles.userBubble]}>
               <Text style={[styles.bubbleText, styles.userText]}>{item.content}</Text>
               {reactionDef && (
                 <View style={styles.reactionBadge}>
@@ -452,9 +448,9 @@ export default function AICompanionScreen() {
               <Text style={[styles.timestamp, styles.userTimestamp]}>
                 {formatTime(item.createdAt)}
               </Text>
-            </LinearGradient>
+            </View>
           ) : (
-            <View style={[styles.bubble, styles.aiBubble, { backgroundColor: colors.white }]}>
+            <View style={[styles.bubble, styles.aiBubble]}>
               <Text style={[styles.bubbleText, styles.aiText]}>{item.content}</Text>
               {reactionDef && (
                 <View style={styles.reactionBadge}>
@@ -666,7 +662,7 @@ export default function AICompanionScreen() {
         )}
 
         {!hasChattedToday && !dailyMoodSubmitted && !todayCheckin && (
-          <View style={[styles.checkInCard, { borderColor: colors.primary + "15" }]}>
+          <View style={styles.checkInCard}>
             <Text style={[styles.checkInTitle, { color: colors.text }]}>How are you feeling today?</Text>
             <Text style={[styles.checkInSub, { color: colors.textSecondary }]}>
               Tap to log your mood and update {avatarName}'s reflections.
@@ -682,7 +678,7 @@ export default function AICompanionScreen() {
                   key={item.id}
                   style={[
                     styles.checkInBtn,
-                    { backgroundColor: colors.primary + "08", borderColor: colors.primary + "15" },
+                    { backgroundColor: "#FFFFFF" },
                   ]}
                   onPress={() => handleDailyMoodSelect(item.id)}
                 >
@@ -694,12 +690,7 @@ export default function AICompanionScreen() {
         )}
 
         {memoryHint && (
-          <View
-            style={[
-              styles.memoryCard,
-              { backgroundColor: colors.white, borderColor: colors.primary + "15" },
-            ]}
-          >
+          <View style={styles.memoryCard}>
             <Ionicons name="bookmark" size={16} color={colors.primary} style={{ marginRight: 8 }} />
             <Text style={[styles.memoryText, { color: colors.textSecondary }]}>{memoryHint}</Text>
           </View>
@@ -727,29 +718,10 @@ export default function AICompanionScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={["#FFF8F2", "#FFF3E6", "#FDF7F3"] as any}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={0}
-      >
-        {/* Frosted Glass Sticky Header */}
-        <BlurView
-          intensity={90}
-          tint="light"
-          style={[
-            styles.header,
-            {
-              paddingTop: Math.max(insets.top, 16),
-              borderBottomColor: "rgba(0,0,0,0.05)",
-            },
-          ]}
-        >
+    <View style={[styles.container, { backgroundColor: "#FDFBF6" }]}>
+      <Reanimated.View style={[styles.keyboardView, keyboardLift]}>
+        {/* Header */}
+        <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) }]}>
           <View style={styles.headerLeft}>
             <TouchableOpacity
               onPress={() => router.back()}
@@ -767,7 +739,7 @@ export default function AICompanionScreen() {
             <View style={styles.headerText}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>{avatarName}</Text>
-                <View style={[styles.headerMoodBadge, { backgroundColor: colors.primary + "10" }]}>
+                <View style={styles.headerMoodBadge}>
                   <Text style={[styles.headerMoodText, { color: colors.primary }]}>
                     {getMoodLabel(activeEmotion)}
                   </Text>
@@ -834,7 +806,7 @@ export default function AICompanionScreen() {
               <Ionicons name="trash-outline" size={19} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
-        </BlurView>
+        </View>
 
         {messages.length === 0 ? (
           /* Empty Welcoming Screen */
@@ -850,27 +822,17 @@ export default function AICompanionScreen() {
               <Text style={[styles.starterTitle, { color: colors.primary }]}>
                 {t("companion.starterPromptTitle")}
               </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.promptsScroll}
-              >
+              <View style={styles.promptList}>
                 {[
                   { id: "stressed", text: t("companion.promptStressed"), icon: "leaf-outline" },
                   { id: "day", text: t("companion.promptDay"), icon: "calendar-outline" },
                   { id: "motivate", text: t("companion.promptMotivate"), icon: "sparkles-outline" },
                   { id: "talk", text: t("companion.promptTalk"), icon: "chatbubble-ellipses-outline" },
-                ].map((prompt) => (
+                ].map((prompt, i) => (
                   <TouchableOpacity
                     key={prompt.id}
                     onPress={() => handleStarterPromptPress(prompt.text)}
-                    style={[
-                      styles.promptBtn,
-                      {
-                        borderColor: colors.primary + "30",
-                        backgroundColor: colors.white,
-                      },
-                    ]}
+                    style={[styles.promptBtn, { backgroundColor: TINTS[i % TINTS.length] }]}
                     activeOpacity={0.8}
                   >
                     <Ionicons
@@ -882,12 +844,12 @@ export default function AICompanionScreen() {
                     <Text style={[styles.promptText, { color: colors.text }]}>{prompt.text}</Text>
                   </TouchableOpacity>
                 ))}
-              </ScrollView>
+              </View>
             </View>
           </View>
         ) : (
           /* Conversation Message List */
-          <FlatList
+          <FlatList bounces={false} overScrollMode="never"
             ref={flatListRef}
             data={messages}
             keyExtractor={(item) => item.messageId}
@@ -895,7 +857,7 @@ export default function AICompanionScreen() {
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={renderChatHeader}
-            ListFooterComponent={isAiLoading ? <TypingIndicator /> : null}
+            ListFooterComponent={isAiLoading ? <TypingIndicator /> : undefined}
             onContentSizeChange={() => {
               if (messages && messages.length > 0) {
                 flatListRef.current?.scrollToEnd({ animated: true });
@@ -906,40 +868,25 @@ export default function AICompanionScreen() {
 
         {/* Dynamic Contextual Helper Chips */}
         <View style={styles.suggestionsContainer}>
-          <ScrollView
+          <ScrollView bounces={false} overScrollMode="never"
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.suggestionsScroll}
           >
-            {suggestions.map(({ action, label }) => (
+            {suggestions.map(({ action, label }, i) => (
               <TouchableOpacity
                 key={action}
-                style={[
-                  styles.suggestionChip,
-                  {
-                    borderColor: colors.primary + "20",
-                    backgroundColor: colors.white,
-                  },
-                ]}
+                style={[styles.suggestionChip, { backgroundColor: TINTS[i % TINTS.length] }]}
                 onPress={() => handleSuggestionPress(action)}
               >
-                <Text style={[styles.suggestionChipText, { color: colors.primary }]}>{label}</Text>
+                <Text style={styles.suggestionChipText}>{label}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
         </View>
 
         {/* Bottom Composer Input */}
-        <View
-          style={[
-            styles.composer,
-            {
-              backgroundColor: colors.white,
-              borderTopColor: colors.border || "rgba(0,0,0,0.05)",
-              paddingBottom: Math.max(insets.bottom, 12),
-            },
-          ]}
-        >
+        <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <View style={styles.inputRow}>
             {/* Voice Dictation Mic Button */}
             <TouchableOpacity
@@ -948,8 +895,7 @@ export default function AICompanionScreen() {
               style={[
                 styles.voiceBtn,
                 {
-                  backgroundColor: isListening ? colors.error : colors.background,
-                  borderColor: isListening ? colors.error : colors.border || "rgba(0,0,0,0.08)",
+                  backgroundColor: isListening ? colors.error : "#F3EFE9",
                 },
               ]}
               accessibilityLabel={isListening ? "Stop listening" : "Start voice dictation"}
@@ -963,19 +909,14 @@ export default function AICompanionScreen() {
 
             <TextInput
               ref={inputRef}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.background,
-                  color: colors.text,
-                },
-              ]}
+              style={[styles.input, { color: colors.text }]}
               value={inputVal}
               onChangeText={setInputVal}
               placeholder={isListening ? t("companion.voiceActive") : t("companion.inputPlaceholder", { name: avatarName })}
               placeholderTextColor={isListening ? colors.primary : colors.textMuted}
               multiline
               blurOnSubmit={false}
+              {...(Platform.OS === "web" ? { rows: 1 } : {})}
               onFocus={() => {
                 setTimeout(() => {
                   flatListRef.current?.scrollToEnd({ animated: true });
@@ -992,33 +933,26 @@ export default function AICompanionScreen() {
               onPress={() => handleSend(inputVal)}
               disabled={!inputVal.trim() || isAiLoading}
               activeOpacity={0.8}
-              style={{ marginBottom: 2 }}
+              accessibilityRole="button"
+              accessibilityLabel="Send"
             >
-              <LinearGradient
-                colors={[colors.primary, colors.primaryDark || "#5E3BFF"]}
-                style={[
-                  styles.sendBtn,
-                  {
-                    opacity: !inputVal.trim() || isAiLoading ? 0.5 : 1,
-                  },
-                ]}
-              >
+              <View style={[styles.sendBtn, { opacity: !inputVal.trim() || isAiLoading ? 0.4 : 1 }]}>
                 {isAiLoading ? (
                   <ActivityIndicator size="small" color={colors.white} />
                 ) : (
                   <Ionicons name="send" size={18} color={colors.white} style={{ marginLeft: 2 }} />
                 )}
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </Reanimated.View>
 
       {/* Message Actions Sheet Modal */}
-      <Modal
+      <PopupModal
         visible={showActionsSheet}
-        transparent
-        animationType="slide"
+
+
         onRequestClose={() => setShowActionsSheet(false)}
       >
         <View style={styles.modalOverlay}>
@@ -1027,7 +961,7 @@ export default function AICompanionScreen() {
             activeOpacity={1}
             onPress={() => setShowActionsSheet(false)}
           />
-          <View style={[styles.modalSheet, { backgroundColor: colors.white }]}>
+          <Sheet style={[styles.modalSheet, { backgroundColor: colors.white }]} handle={false}>
             <View style={styles.sheetHeader}>
               <View style={styles.sheetHandle} />
             </View>
@@ -1091,53 +1025,32 @@ export default function AICompanionScreen() {
                 {t("companion.cancel")}
               </Text>
             </TouchableOpacity>
-          </View>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
     </View>
   );
 }
+
+const TINTS = ["#FDE1D2", "#D9EFCB", "#ECEAF8", "#FCE9AE"];
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Theme.spacing.md,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    zIndex: 10,
-    ...Theme.shadows.tertiary,
-  },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingBottom: 14, backgroundColor: "#FDE0C4", borderBottomLeftRadius: 28, borderBottomRightRadius: 28, zIndex: 10 },
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
   },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  headerIconBtn: {
-    padding: 6,
-    borderRadius: 8,
-  },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+  headerIconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
   backBtn: {
     padding: 4,
     marginRight: 6,
   },
-  avatarBox: {
-    width: 36,
-    height: 36,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 10,
-    position: "relative",
-  },
+  avatarBox: { width: 46, height: 46, borderRadius: 23, justifyContent: "center", alignItems: "center", marginRight: 10, backgroundColor: "#FFFFFF" },
   statusDot: {
     position: "absolute",
     right: -2,
@@ -1163,12 +1076,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     marginTop: 1,
   },
-  headerMoodBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-    marginLeft: 6,
-  },
+  headerMoodBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: "#FFFFFF" },
   headerMoodText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 10,
@@ -1213,19 +1121,9 @@ const styles = StyleSheet.create({
   aiBubbleContainer: {
     alignSelf: "flex-start",
   },
-  bubble: {
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    ...Theme.shadows.tertiary,
-    position: "relative",
-  },
-  userBubble: {
-    borderBottomRightRadius: 4,
-  },
-  aiBubble: {
-    borderBottomLeftRadius: 4,
-  },
+  bubble: { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, position: "relative" },
+  userBubble: { backgroundColor: "#33302D", borderBottomRightRadius: 6 },
+  aiBubble: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E6E0D5", borderBottomLeftRadius: 6 },
   bubbleText: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 15,
@@ -1234,9 +1132,7 @@ const styles = StyleSheet.create({
   userText: {
     color: "#FFFFFF",
   },
-  aiText: {
-    color: "#1E293B",
-  },
+  aiText: { color: "#33302D" },
   bubbleFooter: {
     flexDirection: "row",
     alignItems: "center",
@@ -1318,16 +1214,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: Theme.spacing.lg,
   },
-  emptyCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.85)",
-    borderRadius: 24,
-    padding: Theme.spacing.xl,
-    width: "100%",
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.7)",
-    ...Theme.shadows.secondary,
-  },
+  emptyCard: { width: "100%", alignItems: "center" },
   emptyTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 22,
@@ -1337,7 +1224,7 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 14,
-    color: "#64748B",
+    color: "#736B66",
     textAlign: "center",
     lineHeight: 20,
     marginBottom: Theme.spacing.xl,
@@ -1347,25 +1234,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: Theme.spacing.sm,
   },
-  promptsScroll: {
-    paddingVertical: 4,
-    gap: 8,
-    paddingRight: 16,
-  },
-  promptBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderRadius: 14,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginRight: 8,
-    ...Theme.shadows.tertiary,
-  },
-  promptText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 12,
-  },
+  promptList: { width: "100%", gap: 8 },
+  promptBtn: { flexDirection: "row", alignItems: "center", minHeight: 48, borderRadius: 24, paddingHorizontal: 16 },
+  promptText: { flex: 1, fontFamily: Theme.fontFamily.bold, fontSize: 13 },
   suggestionsContainer: {
     paddingHorizontal: Theme.spacing.md,
     paddingVertical: 6,
@@ -1374,18 +1245,8 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingRight: 16,
   },
-  suggestionChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginRight: 6,
-    ...Theme.shadows.tertiary,
-  },
-  suggestionChipText: {
-    fontFamily: Theme.fontFamily.bold,
-    fontSize: 11,
-  },
+  suggestionChip: { minHeight: 36, justifyContent: "center", paddingHorizontal: 16, borderRadius: 18 },
+  suggestionChipText: { fontFamily: Theme.fontFamily.bold, fontSize: 12, color: "#33302D" },
   breathingActionCta: {
     alignSelf: "flex-start",
     flexDirection: "row",
@@ -1401,15 +1262,7 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fontFamily.bold,
     fontSize: 12,
   },
-  checkInCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
-    borderRadius: 16,
-    padding: Theme.spacing.md,
-    marginHorizontal: Theme.spacing.md,
-    marginBottom: Theme.spacing.md,
-    borderWidth: 1,
-    ...Theme.shadows.tertiary,
-  },
+  checkInCard: { backgroundColor: "#ECEAF8", borderRadius: 24, padding: Theme.spacing.md, marginBottom: Theme.spacing.md },
   checkInTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 14,
@@ -1425,86 +1278,29 @@ const styles = StyleSheet.create({
     gap: 6,
     justifyContent: "space-between",
   },
-  checkInBtn: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
+  checkInBtn: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 36, borderRadius: 18 },
   checkInBtnText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 11,
   },
-  memoryCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginHorizontal: Theme.spacing.md,
-    marginBottom: Theme.spacing.md,
-    borderWidth: 1,
-    ...Theme.shadows.tertiary,
-  },
+  memoryCard: { flexDirection: "row", alignItems: "center", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, marginBottom: Theme.spacing.md, backgroundColor: "#FBF0D6" },
   memoryText: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 12,
     flex: 1,
   },
-  composer: {
-    paddingTop: 10,
-    paddingHorizontal: Theme.spacing.md,
-    borderTopWidth: 1,
-  },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-  },
-  voiceBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    marginBottom: 2,
-  },
-  input: {
-    flex: 1,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
-    maxHeight: 120,
-    fontFamily: Theme.fontFamily.medium,
-    fontSize: 15,
-    borderWidth: 0,
-  },
-  sendBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  composer: { paddingTop: 6, paddingHorizontal: Theme.spacing.md },
+  inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 6, padding: 6, borderRadius: 28, borderWidth: 1.5, borderColor: "#33302D", backgroundColor: "#FFFFFF" },
+  voiceBtn: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center" },
+  input: { flex: 1, paddingHorizontal: 8, paddingTop: 10, paddingBottom: 10, minHeight: 40, maxHeight: 120, fontFamily: Theme.fontFamily.medium, fontSize: 15, borderWidth: 0 },
+  sendBtn: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center", backgroundColor: "#33302D" },
   typingContainer: {
     flexDirection: "row",
     justifyContent: "flex-start",
     marginBottom: 12,
     paddingLeft: 4,
   },
-  typingBubble: {
-    backgroundColor: "rgba(0,0,0,0.04)",
-    borderRadius: 16,
-    borderBottomLeftRadius: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
+  typingBubble: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E6E0D5", borderRadius: 22, borderBottomLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 6 },
   typingText: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 12,
@@ -1523,16 +1319,15 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
+
     justifyContent: "flex-end",
   },
   modalSheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: Theme.spacing.lg,
-    paddingBottom: 32,
-    paddingTop: 12,
-  },
+
+    paddingTop: 12, paddingBottom: 8 + (initialWindowMetrics?.insets.bottom ?? 0) },
   sheetHeader: {
     alignItems: "center",
     marginBottom: 16,
@@ -1541,7 +1336,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#E8E1DD",
   },
   sheetTitle: {
     fontFamily: Theme.fontFamily.bold,
@@ -1568,7 +1363,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: "#F1ECE9",
   },
   sheetActionText: {
     fontFamily: Theme.fontFamily.bold,

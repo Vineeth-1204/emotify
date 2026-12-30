@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/convex/_generated/api";
 import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
-import { Button } from "@/components/ui/Button";
+import { Button as BaseButton } from "@/components/ui/Button";
 import { EmotyPresence } from "@/components/avatar/EmotyPresence";
 import { getEmotyPresence } from "@/common/emotyPresence";
 import { useLanguage } from "@/context/LanguageContext";
@@ -19,12 +19,25 @@ import {
   type ScreeningAction,
   type ScreeningOutcomeView,
 } from "@/common/screeningOutcome";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
 
 const CRISIS_PARAMS = {
   helplineName: CRISIS_RESOURCES.helplineName,
   helplineNumber: CRISIS_RESOURCES.helplineNumber,
   emergencyNumber: CRISIS_RESOURCES.emergencyNumber,
 };
+
+/** This screen's buttons in charcoal: filled for the main action, outlined for the rest. */
+function Button(props: React.ComponentProps<typeof BaseButton>) {
+  const outline = props.variant === "outline";
+  return (
+    <BaseButton
+      {...props}
+      style={[props.style, outline ? styles.charcoalLine : styles.charcoalFill]}
+      textStyle={outline ? styles.charcoalText : undefined}
+    />
+  );
+}
 
 /**
  * Shown once, right after a screening is submitted. The submission (scoring, triage, safety
@@ -43,6 +56,7 @@ export default function ScreeningResultScreen() {
 }
 
 function ScreeningResult() {
+  const bars = useSystemBarShade();
   const router = useRouter();
   const { t } = useLanguage();
   const summary = useQuery(api.screening.getMyResultSummary, {});
@@ -78,7 +92,7 @@ function ScreeningResult() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={Colors.backgroundGradient as any} style={StyleSheet.absoluteFill} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.eyebrow} accessibilityRole="header">{t("screening.result.title")}</Text>
         <EmotyPresence
           presence={getEmotyPresence({ scene: "screening_result", outcome: state.kind === "ready" ? state.view.outcome : null })}
@@ -106,6 +120,7 @@ function ScreeningResult() {
 
         {state.kind === "ready" && <OutcomeCard view={state.view} onAction={run} />}
       </ScrollView>
+      {bars.shade(Colors.backgroundGradient[0], Colors.backgroundGradient[Colors.backgroundGradient.length - 1])}
     </View>
   );
 }
@@ -319,16 +334,19 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     padding: Theme.spacing.xl,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     alignItems: "stretch",
     gap: Theme.spacing.md,
     ...Theme.shadows.tertiary,
   },
-  heading: { fontFamily: Theme.fontFamily.bold, fontSize: 22, lineHeight: 30, color: Colors.text },
-  body: { fontFamily: Theme.fontFamily.medium, fontSize: 16, lineHeight: 24, color: Colors.text },
+  heading: { fontFamily: Theme.fontFamily.bold, fontSize: 22, lineHeight: 30, color: Colors.text, textAlign: "center" },
+  body: { fontFamily: Theme.fontFamily.medium, fontSize: 16, lineHeight: 24, color: Colors.text, textAlign: "center" },
   statusText: { fontFamily: Theme.fontFamily.medium, fontSize: 15, lineHeight: 22, color: Colors.textSecondary, textAlign: "center" },
   actions: { gap: Theme.spacing.sm, marginTop: Theme.spacing.sm },
   fullButton: { alignSelf: "stretch" },
+  charcoalFill: { backgroundColor: "#33302D" },
+  charcoalLine: { borderColor: "#33302D" },
+  charcoalText: { color: "#33302D" },
   footer: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: Theme.spacing.sm },
   footerText: { flex: 1, fontFamily: Theme.fontFamily.medium, fontSize: 13, lineHeight: 19, color: Colors.textSecondary },
 });

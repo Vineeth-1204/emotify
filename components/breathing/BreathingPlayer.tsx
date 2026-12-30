@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
   metricDivider: {
     width: 1,
     height: 24,
-    backgroundColor: Colors.border || "#E2E8F0",
+    backgroundColor: Colors.border || "#E8E1DD",
   },
   controlsRow: {
     flexDirection: "row",
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pauseBtn: {
-    backgroundColor: Colors.border || "#E2E8F0",
+    backgroundColor: Colors.border || "#E8E1DD",
   },
   stopBtn: {
     backgroundColor: "#FEE2E2",

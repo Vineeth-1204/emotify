@@ -7,6 +7,11 @@ import { Button } from '@/components/ui/Button';
 import type { ScreeningQuestion, ScreeningOption } from '@/constants/Screening';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Reanimated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated';
+import { PressScale } from '@/components/ui/PressScale';
+
+// Soft colours in no good-to-bad order, so no answer looks like the "right" one
+const TINTS = ['#ECEAF8', '#FBF0D6', '#E3F0F6', '#FDE8DC'];
 
 interface QuestionnaireProps {
   title: string;
@@ -34,6 +39,8 @@ export function Questionnaire({
   const [answers, setAnswers] = useState<(number | null)[]>(() => initialAnswers || new Array(questions.length).fill(null));
 
   const [showExplanation, setShowExplanation] = useState(false);
+  // The next question arrives from the right, a previous one from the left
+  const [goingBack, setGoingBack] = useState(false);
 
   const currentQuestion = questions[currentIndex];
   const selectedValue = answers[currentIndex];
@@ -50,6 +57,7 @@ export function Questionnaire({
   }
 
   function goNext() {
+    setGoingBack(false);
     setShowExplanation(false);
     if (isLastQuestion && allAnswered) {
       onComplete(answers as number[]);
@@ -59,6 +67,7 @@ export function Questionnaire({
   }
 
   function goPrev() {
+    setGoingBack(true);
     setShowExplanation(false);
     if (currentIndex > 0) {
       setCurrentIndex(currentIndex - 1);
@@ -85,11 +94,15 @@ export function Questionnaire({
         <ProgressBar current={currentIndex + 1} total={questions.length} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View>
           <Text style={styles.instruction}>{instruction}</Text>
 
-          <View style={styles.questionCard}>
+          <Reanimated.View
+            key={currentIndex}
+            entering={(goingBack ? FadeInLeft : FadeInRight).duration(300)}
+            style={styles.questionCard}
+          >
             <Text style={styles.questionLabel}>QUESTION {currentIndex + 1} OF {questions.length}</Text>
             <Text style={styles.questionText}>{currentQuestion.text}</Text>
 
@@ -116,19 +129,19 @@ export function Questionnaire({
                 )}
               </View>
             )}
-          </View>
+          </Reanimated.View>
         </View>
 
         <View style={styles.optionsList}>
-          {options.map((option) => (
-            <View key={option.value}>
-              <TouchableOpacity
+          {options.map((option, i) => (
+            <Reanimated.View key={`${currentIndex}-${option.value}`} entering={FadeIn.duration(220)}>
+              <PressScale
                 onPress={() => selectOption(option.value)}
                 style={[
                   styles.optionBtn,
+                  { backgroundColor: TINTS[i % TINTS.length] },
                   selectedValue === option.value && styles.optionBtnSelected,
                 ]}
-                activeOpacity={0.7}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: selectedValue === option.value }}
                 accessibilityLabel={`${option.label}, ${selectedValue === option.value ? 'selected' : 'not selected'}`}
@@ -142,10 +155,10 @@ export function Questionnaire({
                   {option.label}
                 </Text>
                 <View style={[styles.radio, selectedValue === option.value && styles.radioSelected]}>
-                  {selectedValue === option.value && <View style={styles.radioInner} />}
+                  {selectedValue === option.value && <Reanimated.View entering={FadeIn.duration(150)} style={styles.radioInner} />}
                 </View>
-              </TouchableOpacity>
-            </View>
+              </PressScale>
+            </Reanimated.View>
           ))}
         </View>
       </ScrollView>
@@ -183,7 +196,7 @@ const styles = StyleSheet.create({
     paddingBottom: Theme.spacing.md,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#E8E1DD',
   },
   headerTop: {
     flexDirection: 'row',
@@ -195,16 +208,16 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FBF9F8',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E8E1DD',
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 16,
-    color: '#0F172A',
+    color: '#241509',
   },
   scrollContent: {
     padding: Theme.spacing.lg,
@@ -213,7 +226,7 @@ const styles = StyleSheet.create({
   instruction: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 14,
-    color: '#64748B',
+    color: '#736B66',
     marginBottom: Theme.spacing.lg,
     textAlign: 'center',
     lineHeight: 22,
@@ -224,8 +237,8 @@ const styles = StyleSheet.create({
     padding: Theme.spacing.xl,
     marginBottom: Theme.spacing.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#64748B',
+    borderColor: '#E8E1DD',
+    shadowColor: '#736B66',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 10,
@@ -241,7 +254,7 @@ const styles = StyleSheet.create({
   questionText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 20,
-    color: '#0F172A',
+    color: '#241509',
     lineHeight: 28,
   },
   optionsList: {
@@ -251,46 +264,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     paddingHorizontal: Theme.spacing.lg,
     paddingVertical: 18,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    shadowColor: '#64748B',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: 'transparent',
   },
   optionBtnSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: '#F5F3FF',
+    borderColor: '#33302D',
+    borderWidth: 2,
   },
   optionLabel: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 16,
-    color: '#1E293B',
+    color: '#1F2A24',
     flex: 1,
     paddingRight: 10,
   },
   optionLabelSelected: {
     fontFamily: Theme.fontFamily.bold,
-    color: Colors.primary,
+    color: '#1F2A24',
   },
   radio: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#CBD5E1',
+    borderColor: '#8C8A99',
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
   },
   radioSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
+    borderColor: '#33302D',
+    backgroundColor: '#33302D',
   },
   radioInner: {
     width: 8,
@@ -315,6 +322,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
   },
   submitBtn: {
+    backgroundColor: '#33302D',
     width: '100%',
     height: 56,
     borderRadius: 28,
@@ -340,7 +348,7 @@ const styles = StyleSheet.create({
   explanationBox: {
     marginTop: 8,
     padding: Theme.spacing.md,
-    backgroundColor: 'rgba(99, 102, 241, 0.08)',
+    backgroundColor: 'rgba(47, 107, 102, 0.08)',
     borderRadius: Theme.borderRadius.md,
     borderLeftWidth: 3,
     borderLeftColor: Colors.primary,

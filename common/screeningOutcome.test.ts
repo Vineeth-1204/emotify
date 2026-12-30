@@ -21,7 +21,7 @@ const lookup = (key: string) => key.split(".").reduce((o: any, k) => o?.[k], en)
 const OUTCOMES: ScreeningOutcome[] = ["steady", "support", "priority_support", "immediate_safety"];
 const online = { isWebSocketConnected: true, hasEverConnected: true, connectionRetries: 0 };
 const offline = { isWebSocketConnected: false, hasEverConnected: true, connectionRetries: 2 };
-const APPROVED_CRISIS_SENTENCE = "We're concerned for your safety. If you're in danger now, please call emergency services immediately.";
+const APPROVED_CRISIS_SENTENCE = "If you're in danger now, call 112.";
 
 /** Words that would label, diagnose, score or alarm the student. */
 const FORBIDDEN = /depress|anxiety disorder|psychos|disorder|diagnos|severe|suicid|risk|score|symptom|result shows|failed|fault|abnormal|warning|alarm/i;

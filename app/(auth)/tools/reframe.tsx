@@ -12,9 +12,10 @@ import {
   Platform,
   ActivityIndicator,
   Animated,
-  Modal
-} from "react-native";
+  } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import Reanimated from "react-native-reanimated";
+import { useKeyboardLift } from "@/components/ui/useKeyboardLift";
 import { CHECKIN_POST_SESSION_HREF, CHECKIN_RETURN_TO, isCheckinReturn } from "@/common/checkinReturn";
 import { useAppAuth } from "@/utils/auth";
 import { useQuery, useMutation, useAction } from "convex/react";
@@ -37,6 +38,7 @@ import { BREATHING_PROTOCOLS } from "@/constants/BreathingProtocols";
 import { SensoryGroundingPlayer } from "@/components/grounding/SensoryGroundingPlayer";
 import { CounsellorBadgeIcon, CalmPointToken } from "@/components/svg/system";
 import { CRISIS_RESOURCES } from "@/common/crisisResources";
+import { ElasticNumber } from "@/components/ui/ElasticNumber";
 import {
   SightSensoryIcon,
   TouchSensoryIcon,
@@ -54,6 +56,9 @@ import {
   GuiltyEmotionIcon,
   TiredEmotionIcon,
 } from "@/components/svg/emotions";
+import { useSystemBarShade } from "@/components/ui/useSystemBarShade";
+import { initialWindowMetrics } from "react-native-safe-area-context";
+import { PopupModal, Sheet, SheetScroll } from "@/components/ui/PopupModal";
 
 const { width } = Dimensions.get("window");
 
@@ -95,13 +100,13 @@ function BeliefSelector({ value, onChange }: BeliefSelectorProps) {
   return (
     <View style={styles.selectorContainer}>
       <View style={styles.valueDisplay}>
-        <Text style={[styles.intensityNum, { color: Colors.primary }]}>{value}%</Text>
+        <ElasticNumber value={`${value}%`} style={[styles.intensityNum, { color: Colors.primary }]} />
         <View style={[styles.badgeContainer, { backgroundColor: Colors.primary }]}>
           <Text style={styles.badgeText}>{getLabel(value)}</Text>
         </View>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
+      <ScrollView bounces={false} overScrollMode="never" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
         {percentageOptions.map((n) => {
           const isSelected = value === n;
           return (
@@ -157,7 +162,7 @@ function IntensitySelector({ value, onChange }: IntensitySelectorProps) {
   return (
     <View style={styles.selectorContainer}>
       <View style={styles.valueDisplay}>
-        <Text style={[styles.intensityNum, { color: level.color }]}>{value}</Text>
+        <ElasticNumber value={value} style={[styles.intensityNum, { color: level.color }]} />
         <View style={[styles.badgeContainer, { backgroundColor: level.color }]}>
           <Text style={styles.badgeText}>{level.text}</Text>
         </View>
@@ -213,12 +218,14 @@ const REFRAME_STARTERS = [
 ] as const;
 
 export default function ReframeScreen() {
+  const bars = useSystemBarShade();
   const router = useRouter();
   // Opened by the guided check-in: finish by handing back to its "How do you feel now?" step
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const returnToCheckin = isCheckinReturn(returnTo);
   const { user } = useAppAuth();
   const insets = useSafeAreaInsets();
+  const keyboardLift = useKeyboardLift(16);
   const { avatarName, avatarGender, isSafetyActive } = useAvatar();
 
   // Convex endpoints
@@ -266,8 +273,8 @@ export default function ReframeScreen() {
   // Voice-to-text for this screen's free-text fields (on-device; never auto-submitted).
   const dictation = useDictation();
 
-  const scrollRef = useRef<ScrollView>(null);
-  const chatInputRef = useRef<TextInput>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const chatInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   // Initial session fetch
   useEffect(() => {
@@ -516,7 +523,7 @@ export default function ReframeScreen() {
   if (showResumeModal) {
     return (
       <View style={styles.container}>
-        <LinearGradient colors={["#F4F7FB", "#EEF3FF"]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={["#F7F4F2", "#F7F4F2"]} style={StyleSheet.absoluteFill} />
         <View style={[styles.resumeContent, { paddingTop: insets.top + 40 }]}>
           <View style={styles.logoWrapper}>
             <Ionicons name="chatbubbles" size={56} color={Colors.primary} />
@@ -560,7 +567,7 @@ export default function ReframeScreen() {
     return (
       <View style={styles.container}>
         <LinearGradient colors={["#FFF5F5", "#FEE2E2"]} style={StyleSheet.absoluteFill} />
-        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 30 }]}>
+        <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 30 }]}>
           <View style={styles.safetyHeader}>
             <EmotyPresence presence={{ ...reframePresence, line: null }} layout="stacked" size="md" />
             <Text style={styles.safetyTitle}>Crisis Safety Support</Text>
@@ -599,6 +606,7 @@ export default function ReframeScreen() {
             style={[styles.actionBtn, { backgroundColor: Colors.severe }]}
           />
         </ScrollView>
+        {bars.shade("#FFF5F5", "#FEE2E2")}
       </View>
     );
   }
@@ -606,9 +614,9 @@ export default function ReframeScreen() {
   // BRANCH 3: Support Mode (Pause on CBT, Grounding/Mindfulness focus)
   if (sessionStatus === "support_mode") {
     return (
-      <View style={styles.container}>
+      <Reanimated.View style={[styles.container, keyboardLift]}>
         <LinearGradient colors={["#F0FDF4", "#DCFCE7"]} style={StyleSheet.absoluteFill} />
-        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 30 }]}>
+        <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 30 }]}>
           <View style={styles.safetyHeader}>
             <Ionicons name="heart-half" size={64} color="#16A34A" />
             <Text style={[styles.safetyTitle, { color: "#16A34A" }]}>Gentle Pause</Text>
@@ -721,7 +729,8 @@ export default function ReframeScreen() {
             style={[styles.actionBtn, { backgroundColor: "#16A34A", marginTop: 24 }]}
           />
         </ScrollView>
-      </View>
+        {bars.shade("#F0FDF4", "#DCFCE7")}
+      </Reanimated.View>
     );
   }
 
@@ -732,8 +741,8 @@ export default function ReframeScreen() {
     
     return (
       <View style={styles.container}>
-        <LinearGradient colors={["#F4F7FB", "#EEF3FF"]} style={StyleSheet.absoluteFill} />
-        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 40 }]}>
+        <LinearGradient colors={["#F7F4F2", "#F7F4F2"]} style={StyleSheet.absoluteFill} />
+        <ScrollView onScroll={bars.onScroll} scrollEventThrottle={16} bounces={false} overScrollMode="never" contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 40 }]}>
           <View style={styles.successIconWrapper}>
             <EmotyPresence presence={{ ...reframePresence, line: null }} layout="stacked" size="md" />
           </View>
@@ -776,6 +785,7 @@ export default function ReframeScreen() {
             />
           )}
         </ScrollView>
+        {bars.shade("#F7F4F2")}
       </View>
     );
   }
@@ -785,13 +795,9 @@ export default function ReframeScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#F4F7FB", "#EEF3FF"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={["#F7F4F2", "#F7F4F2"]} style={StyleSheet.absoluteFill} />
       
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 95 : 0}
-      >
+      <Reanimated.View style={[{ flex: 1 }, keyboardLift]}>
         {/* Header */}
         <View style={[styles.header, { paddingTop: Math.max(16, insets.top) }]}>
           <View style={styles.headerRow}>
@@ -816,7 +822,7 @@ export default function ReframeScreen() {
 
         {/* CHAT MESSAGES DISPLAY */}
         {isChatStep && (
-          <ScrollView
+          <ScrollView bounces={false} overScrollMode="never"
             ref={scrollRef}
             style={styles.chatScroll}
             contentContainerStyle={styles.chatContent}
@@ -874,7 +880,7 @@ export default function ReframeScreen() {
 
         {/* STEP 5: Balanced Thought Option Selector */}
         {currentStep === "balanced_thought" && (
-          <ScrollView 
+          <ScrollView bounces={false} overScrollMode="never" 
             style={styles.specialCardScroll} 
             contentContainerStyle={{ paddingBottom: 120 }} 
             showsVerticalScrollIndicator={false}
@@ -914,7 +920,7 @@ export default function ReframeScreen() {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                 }}
               >
-                <Ionicons name="shield-checkmark-outline" size={16} color="#6D28D9" style={{ marginRight: 6 }} />
+                <Ionicons name="shield-checkmark-outline" size={16} color="#362215" style={{ marginRight: 6 }} />
                 <Text style={styles.autonomyChipText}>I'm not ready to change my thought yet.</Text>
               </TouchableOpacity>
 
@@ -951,7 +957,7 @@ export default function ReframeScreen() {
 
         {/* STEP 6: Belief Slider */}
         {currentStep === "belief" && (
-          <ScrollView 
+          <ScrollView bounces={false} overScrollMode="never" 
             style={styles.specialCardScroll} 
             contentContainerStyle={{ paddingBottom: 120 }} 
             showsVerticalScrollIndicator={false}
@@ -979,7 +985,7 @@ export default function ReframeScreen() {
 
         {/* STEP 7: Emotion Intensity After */}
         {currentStep === "emotion_after" && (
-          <ScrollView 
+          <ScrollView bounces={false} overScrollMode="never" 
             style={styles.specialCardScroll} 
             contentContainerStyle={{ paddingBottom: 120 }} 
             showsVerticalScrollIndicator={false}
@@ -1002,7 +1008,7 @@ export default function ReframeScreen() {
 
         {/* STEP 8: CBT Session Complete - Redirects to recovery plan */}
         {currentStep === "recovery_coach" && (
-          <ScrollView 
+          <ScrollView bounces={false} overScrollMode="never" 
             style={styles.specialCardScroll} 
             contentContainerStyle={{ paddingBottom: 120, paddingTop: 20 }} 
             showsVerticalScrollIndicator={false}
@@ -1055,7 +1061,7 @@ export default function ReframeScreen() {
 
         {/* INPUT ACTIONS FOR CHAT MODES */}
         {isChatStep && (
-          <View style={styles.inputContainer}>
+          <View style={[styles.inputContainer, { paddingBottom: Math.max(insets.bottom, Theme.spacing.sm) + 8 }]}>
             {currentStep === "clarification" ? (
               <View style={styles.clarificationOptionsContainer}>
                 {activeSession.clarificationOptions?.map((opt: string, idx: number) => (
@@ -1105,15 +1111,15 @@ export default function ReframeScreen() {
             )}
           </View>
         )}
-      </KeyboardAvoidingView>
+      </Reanimated.View>
 
       {/* POSITIVE GROWTH JOURNEY MODAL (6 STEPS) */}
-      <Modal visible={showGrowthModal} transparent animationType="slide">
+      <PopupModal visible={showGrowthModal} onRequestClose={() => setShowGrowthModal(false)}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior="padding"
           style={styles.growthModalOverlay}
         >
-          <View style={styles.growthModalContent}>
+          <Sheet style={styles.growthModalContent}>
             <View style={styles.growthModalHeader}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Ionicons name="leaf" size={20} color="#16A34A" />
@@ -1124,7 +1130,7 @@ export default function ReframeScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 10 }}>
+            <SheetScroll bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 10 }}>
               {growthStep === 1 && (
                 <View>
                   <Text style={styles.growthStepTitle}>1. Daily Reflection</Text>
@@ -1282,10 +1288,10 @@ export default function ReframeScreen() {
                   />
                 </View>
               )}
-            </ScrollView>
-          </View>
+            </SheetScroll>
+          </Sheet>
         </KeyboardAvoidingView>
-      </Modal>
+      </PopupModal>
     </View>
   );
 }
@@ -1298,7 +1304,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#F4F7FB"
+    backgroundColor: "#F7F4F2"
   },
   loadingText: {
     marginTop: 16,
@@ -1316,7 +1322,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: "rgba(124, 92, 255, 0.08)",
+    backgroundColor: "rgba(47, 107, 102, 0.08)",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: Theme.spacing.xl
@@ -1340,7 +1346,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: Colors.white,
     borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
+    borderBottomColor: "#E8E1DD",
     paddingBottom: 12
   },
   headerRow: {
@@ -1369,7 +1375,7 @@ const styles = StyleSheet.create({
   },
   progressContainer: {
     height: 4,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#E8E1DD",
     marginTop: 10,
     overflow: "hidden"
   },
@@ -1433,7 +1439,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     backgroundColor: Colors.white,
   },
   starterChipText: {
@@ -1454,7 +1460,7 @@ const styles = StyleSheet.create({
   },
   inputContainer: {
     borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: "#E8E1DD",
     backgroundColor: Colors.white,
     paddingHorizontal: Theme.spacing.md,
     paddingVertical: Theme.spacing.sm
@@ -1466,10 +1472,10 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderRadius: Theme.borderRadius.lg,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     paddingHorizontal: Theme.spacing.md,
     paddingVertical: Platform.OS === "ios" ? 10 : 6,
     fontFamily: Theme.fontFamily.medium,
@@ -1510,9 +1516,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     borderRadius: 16,
     padding: Theme.spacing.md,
     shadowColor: "#000",
@@ -1562,7 +1568,7 @@ const styles = StyleSheet.create({
     lineHeight: 18
   },
   thoughtChoiceCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
     borderColor: "#E8E5FF",
     borderRadius: 16,
@@ -1571,7 +1577,7 @@ const styles = StyleSheet.create({
   },
   thoughtChoiceCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: "#F4F3FF"
+    backgroundColor: "#F7F4F2"
   },
   thoughtChoiceText: {
     fontFamily: Theme.fontFamily.medium,
@@ -1587,9 +1593,9 @@ const styles = StyleSheet.create({
     marginBottom: 8
   },
   textArea: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     borderRadius: Theme.borderRadius.sm,
     padding: Theme.spacing.md,
     color: Colors.text,
@@ -1614,7 +1620,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent"
   },
   reframeSummaryBox: {
-    backgroundColor: "#F4F3FF",
+    backgroundColor: "#F7F4F2",
     borderWidth: 1,
     borderColor: "#E8E5FF",
     borderRadius: 16,
@@ -1682,8 +1688,8 @@ const styles = StyleSheet.create({
     alignItems: "center"
   },
   gridCircleUnselected: {
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC"
+    borderColor: "#E8E1DD",
+    backgroundColor: "#FBF9F8"
   },
   gridCircleText: {
     fontFamily: Theme.fontFamily.bold,
@@ -1714,16 +1720,16 @@ const styles = StyleSheet.create({
     color: Colors.text
   },
   goalCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     borderRadius: 20,
     padding: 20,
     marginBottom: Theme.spacing.sm
   },
   goalCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: "#F4F3FF",
+    backgroundColor: "#F7F4F2",
     borderWidth: 2,
   },
   goalMetaRow: {
@@ -1758,7 +1764,7 @@ const styles = StyleSheet.create({
   },
   whyBox: {
     borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: "#E8E1DD",
     paddingTop: 12
   },
   whyText: {
@@ -1784,7 +1790,7 @@ const styles = StyleSheet.create({
   summaryResultCard: {
     backgroundColor: Colors.white,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     borderRadius: 24,
     padding: 24,
     alignItems: "center",
@@ -1869,7 +1875,7 @@ const styles = StyleSheet.create({
   safetyCard: {
     backgroundColor: Colors.white,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     borderRadius: 24,
     padding: 20,
     width: "100%",
@@ -1978,27 +1984,27 @@ const styles = StyleSheet.create({
   autonomyChip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F1ECE9",
     borderWidth: 1.5,
-    borderColor: "#CBD5E1",
+    borderColor: "#D6CFCB",
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginVertical: 10,
   },
   autonomyChipSelected: {
-    backgroundColor: "#EDE9FE",
-    borderColor: "#7C3AED",
+    backgroundColor: "#EEF1E4",
+    borderColor: "#33302D",
   },
   autonomyChipText: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 13,
-    color: "#334155",
+    color: "#4E3829",
   },
   autonomyNoteBox: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderLeftWidth: 3,
-    borderLeftColor: "#7C3AED",
+    borderLeftColor: "#33302D",
     padding: 10,
     borderRadius: 8,
     marginBottom: 12,
@@ -2007,12 +2013,12 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fontFamily.medium,
     fontSize: 12,
     lineHeight: 18,
-    color: "#475569",
+    color: "#5F4A3C",
     fontStyle: "italic",
   },
   growthModalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
+
     justifyContent: "flex-end",
   },
   growthModalContent: {
@@ -2020,15 +2026,14 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: Theme.spacing.lg,
-    maxHeight: "85%",
-  },
+    maxHeight: "85%", paddingBottom: 8 + (initialWindowMetrics?.insets.bottom ?? 0) },
   growthModalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
+    borderBottomColor: "#E8E1DD",
   },
   growthModalTitle: {
     fontFamily: Theme.fontFamily.bold,
@@ -2050,9 +2055,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   growthTextArea: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FBF9F8",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
     borderRadius: 14,
     padding: 12,
     fontFamily: Theme.fontFamily.medium,
@@ -2064,10 +2069,10 @@ const styles = StyleSheet.create({
   emotionChip: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F1ECE9",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E8E1DD",
   },
   emotionChipActive: {
     backgroundColor: "#16A34A",

@@ -6,6 +6,7 @@ import { useAppAuth } from '@/utils/auth';
 import { AvatarState } from '@/components/avatar/EmotyAvatar';
 import { getCompanionDisplayName, readStoredEmotyPreferences } from '@/common/companionName';
 import { resolveAvatarPresentationState } from '@/common/avatarPresentation';
+import { useAccount } from "@/utils/useAccount";
 
 export type HomeEmotionCard = 'good' | 'calm' | 'low' | 'heavy';
 export type AvatarGender = 'female' | 'male';
@@ -71,7 +72,7 @@ export const AvatarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const { isAuthenticated: isConvexAuthed } = useConvexAuth();
   const isReady = Boolean(isAuthenticated && isConvexAuthed && user?.id);
 
-  const dbUser = useQuery(api.users.getByClerkId, isReady ? { clerkId: user!.id } : 'skip');
+  const dbUser = useAccount(isReady ? { clerkId: user!.id } : 'skip');
   const safetyStatus = useQuery(api.triage.getMySafetyStatus, isReady ? {} : 'skip');
   const userGoals = useQuery(api.microGoals.getUserGoals, isReady ? { userId: user!.id } : 'skip');
   const backendPrefs = useQuery(

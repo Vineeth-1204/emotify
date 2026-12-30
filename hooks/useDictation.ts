@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Linking, Platform } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { requireOptionalNativeModule } from "expo";
 import { useLanguage } from "@/context/LanguageContext";
 import * as SecureStore from "expo-secure-store";
 import { DictationController, resolvePermissionIssue, type DictationIssue, type DictationSnapshot, type SpeechModuleLike } from "@/common/dictation";
@@ -27,7 +28,8 @@ function loadSpeechModule(): SpeechModuleLike | null {
   if (speechModule !== undefined) return speechModule;
   try {
     // Loaded lazily: a build made before this native module was added keeps working (keyboard only).
-    speechModule = require("expo-speech-recognition").ExpoSpeechRecognitionModule ?? null;
+    // Asked first: in Expo Go the package itself throws on load, which shows as a red error.
+    speechModule = requireOptionalNativeModule("ExpoSpeechRecognition") ? require("expo-speech-recognition").ExpoSpeechRecognitionModule : null;
   } catch {
     speechModule = null;
   }

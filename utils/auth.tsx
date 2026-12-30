@@ -29,7 +29,8 @@ interface AuthContextType {
     password: string;
     email?: string;
   }) => Promise<{ error?: string }>;
-  login: (mobile_number: string, password: string) => Promise<{ error?: string }>;
+  /** remember=false keeps the session in memory only, so closing the app signs out. */
+  login: (mobile_number: string, password: string, remember?: boolean) => Promise<{ error?: string }>;
   logout: () => Promise<void>;
   updateUser: (updatedUser: User) => void;
   loginWithBiometrics: () => Promise<{ error?: string }>;
@@ -48,6 +49,7 @@ export function AuthProvider({ children, convex }: { children: React.ReactNode; 
 
   const tokenRef = useRef<string | null>(null);
   const isLoggingOutRef = useRef(false);
+  const rememberRef = useRef(true);
 
   // Keep refs in sync with state
   useEffect(() => { tokenRef.current = token; }, [token]);
@@ -94,7 +96,7 @@ export function AuthProvider({ children, convex }: { children: React.ReactNode; 
     loadStorageAndValidate();
   }, [convex]);
 
-  const login = async (mobile_number: string, password: string) => {
+  const login = async (mobile_number: string, password: string, remember = true) => {
     try {
       const data = await convex.mutation(api.users.login, { mobile_number, password });
 
@@ -117,6 +119,15 @@ export function AuthProvider({ children, convex }: { children: React.ReactNode; 
       setToken(data.token);
       setUser(mappedUser);
 
+      rememberRef.current = remember;
+      if (!remember) {
+        await Promise.all(
+          ["mobile_token", "mobile_user", "remembered_mobile"].map((key) => SecureStore.deleteItemAsync(key).catch(() => {}))
+        );
+        return {};
+      }
+
+      await SecureStore.setItemAsync("remembered_mobile", mobile_number);
       await SecureStore.setItemAsync("mobile_token", data.token);
       await SecureStore.setItemAsync("mobile_user", JSON.stringify(mappedUser));
 
@@ -140,6 +151,7 @@ export function AuthProvider({ children, convex }: { children: React.ReactNode; 
     email?: string;
   }) => {
     try {
+      rememberRef.current = true;
       const data = await convex.mutation(api.users.registerStudent, params);
 
       if (data.error || !data.token || !data.user) {
@@ -197,6 +209,7 @@ export function AuthProvider({ children, convex }: { children: React.ReactNode; 
         return { error: "No biometric credentials saved. Please log in with password first." };
       }
 
+      rememberRef.current = true;
       const data = await convex.mutation(api.users.biometricLogin, { biometricToken });
 
       if (data.error || !data.token || !data.user) {
@@ -289,6 +302,7 @@ export function AuthProvider({ children, convex }: { children: React.ReactNode; 
 
   const updateUser = async (updatedUser: User) => {
     setUser(updatedUser);
+    if (!rememberRef.current) return;
     await SecureStore.setItemAsync("mobile_user", JSON.stringify(updatedUser));
   };
 

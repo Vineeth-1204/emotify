@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Dimensions, Modal, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Dimensions, Platform, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { useAppAuth } from "@/utils/auth";
 import { useQuery, useMutation } from "convex/react";
@@ -8,6 +8,8 @@ import { Colors } from "@/constants/Colors";
 import { Theme } from "@/constants/Theme";
 import { Button } from "@/components/ui/Button";
 import { Ionicons } from "@expo/vector-icons";
+import Svg, { Circle } from "react-native-svg";
+import Reanimated, { SlideInDown } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,6 +27,8 @@ import {
   TiredEmotionIcon,
 } from "@/components/svg/emotions";
 import { getLocalDateString } from "@/utils/date";
+import { initialWindowMetrics } from "react-native-safe-area-context";
+import { PopupModal, Sheet } from "@/components/ui/PopupModal";
 
 const { width } = Dimensions.get('window');
 
@@ -46,13 +50,38 @@ const COMPLETED_CONGRATS = [
   "You've just trained your mind to choose calm."
 ];
 
+const FELT = {
+  better: { label: "Better", icon: "happy-outline", ink: "#2F6B2A" },
+  same: { label: "Same", icon: "remove-circle-outline", ink: "#7A5600" },
+  worse: { label: "Worse", icon: "sad-outline", ink: "#4C3FA3" },
+} as const;
+
+/** A progress ring with an icon inside, and the count underneath. */
+function Ring({ value, target, color, icon, label }: { value: number; target: number; color: string; icon: keyof typeof Ionicons.glyphMap; label: string }) {
+  const length = 2 * Math.PI * 30;
+  const done = target > 0 ? Math.min(1, value / target) : 0;
+  return (
+    <View style={{ alignItems: 'center', flex: 1 }} accessible accessibilityLabel={`${label}: ${value} of ${target}`}>
+      <View style={{ width: 72, height: 72, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={72} height={72} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+          <Circle cx={36} cy={36} r={30} stroke="#FFFFFF" strokeWidth={8} fill="none" />
+          {done > 0 && <Circle cx={36} cy={36} r={30} stroke={color} strokeWidth={8} fill="none" strokeLinecap="round" strokeDasharray={`${length * done} ${length}`} />}
+        </Svg>
+        <Ionicons name={icon} size={22} color={color} />
+      </View>
+      <Text style={{ fontFamily: Theme.fontFamily.bold, fontSize: 15, color: Colors.text, marginTop: 6 }}>{value}/{target}</Text>
+      <Text style={{ fontFamily: Theme.fontFamily.medium, fontSize: 12, color: Colors.textSecondary }}>{label}</Text>
+    </View>
+  );
+}
+
 const BADGES_DEFINITIONS = [
   { id: "first_step", name: "First Step", desc: "Complete First Goal", icon: "footsteps-outline", color: "#10B981" },
   { id: "beginner_streak", name: "Beginner Streak", desc: "3 Day Streak", icon: "flame-outline", color: "#3B82F6" },
   { id: "consistent", name: "Consistent", desc: "7 Day Streak", icon: "flash-outline", color: "#EF4444" },
   { id: "strong_mind", name: "Strong Mind", desc: "14 Day Streak", icon: "shield-outline", color: "#EC4899" },
   { id: "habit_builder", name: "Habit Builder", desc: "30 Day Streak", icon: "heart-outline", color: "#F59E0B" },
-  { id: "calm_builder", name: "Calm Builder", desc: "Earn 100 points", icon: "ribbon-outline", color: "#8B5CF6" }
+  { id: "calm_builder", name: "Calm Builder", desc: "Earn 100 points", icon: "ribbon-outline", color: "#6B4C38" }
 ];
 
 export default function MicroGoalsScreen() {
@@ -270,17 +299,20 @@ export default function MicroGoalsScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
             {goal.slot === "must_do" && (
               <View style={[styles.slotBadge, { backgroundColor: "#ECFDF5", borderColor: "#A7F3D0" }]}>
-                <Text style={[styles.slotBadgeText, { color: "#065F46" }]}>✅ MUST DO</Text>
+                <Ionicons name="checkmark-circle" size={12} color="#065F46" />
+                <Text style={[styles.slotBadgeText, { color: "#065F46" }]}>MUST DO</Text>
               </View>
             )}
             {goal.slot === "feel_better" && (
               <View style={[styles.slotBadge, { backgroundColor: "#EFF6FF", borderColor: "#BFDBFE" }]}>
-                <Text style={[styles.slotBadgeText, { color: "#1E40AF" }]}>🌿 FEEL BETTER</Text>
+                <Ionicons name="leaf" size={12} color="#1E40AF" />
+                <Text style={[styles.slotBadgeText, { color: "#1E40AF" }]}>FEEL BETTER</Text>
               </View>
             )}
             {goal.slot === "grow_stronger" && (
-              <View style={[styles.slotBadge, { backgroundColor: "#FAF5FF", borderColor: "#E9D5FF" }]}>
-                <Text style={[styles.slotBadgeText, { color: "#6B21A8" }]}>📚 GROW STRONGER</Text>
+              <View style={[styles.slotBadge, { backgroundColor: "#FBF9F8", borderColor: "#E9D5FF" }]}>
+                <Ionicons name="book" size={12} color="#362215" />
+                <Text style={[styles.slotBadgeText, { color: "#362215" }]}>GROW STRONGER</Text>
               </View>
             )}
             {goal.isDailyChallenge && (
@@ -297,7 +329,7 @@ export default function MicroGoalsScreen() {
 
           {goal.scheduledTime ? (
             <View style={styles.scheduledRow}>
-              <Ionicons name="alarm-outline" size={12} color="#6D28D9" style={{ marginRight: 4 }} />
+              <Ionicons name="alarm-outline" size={12} color="#362215" style={{ marginRight: 4 }} />
               <Text style={styles.scheduledText}>
                 Reminder set for {new Date(goal.scheduledTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
               </Text>
@@ -310,7 +342,7 @@ export default function MicroGoalsScreen() {
           {!goal.completed && !goal.skipped && (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity onPress={() => handleOpenGoalDetails(goal)} style={styles.smallCircleButton}>
-                <Ionicons name="alarm-outline" size={16} color="#6D28D9" />
+                <Ionicons name="alarm-outline" size={16} color="#362215" />
               </TouchableOpacity>
               <TouchableOpacity onPress={() => handleSkip(goal)} style={styles.smallCircleButton}>
                 <Ionicons name="close" size={16} color="#EF4444" />
@@ -323,17 +355,11 @@ export default function MicroGoalsScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <LinearGradient colors={['#F8FAFF', '#EEF2FF']} style={StyleSheet.absoluteFill} />
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <LinearGradient colors={['#F7F4F2', '#F1ECE9']} style={StyleSheet.absoluteFill} />
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(30, insets.top),
-            paddingBottom: Math.max(20, insets.bottom + 20),
-          }
-        ]}
+      <ScrollView bounces={false} overScrollMode="never"
+        contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: 20 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Back navigation & Header */}
@@ -356,6 +382,8 @@ export default function MicroGoalsScreen() {
         />
 
         <View style={styles.todayOverview}>
+          <View style={styles.overviewArtBig} pointerEvents="none" />
+          <View style={styles.overviewArtSmall} pointerEvents="none" />
           <View style={styles.todayOverviewTop}>
             <View style={{ flex: 1 }}>
               <Text style={styles.todayEyebrow}>TODAY</Text>
@@ -417,7 +445,7 @@ export default function MicroGoalsScreen() {
             <View style={{ width: '100%', gap: 12 }}>
               {/* Morning checkin check */}
               {!todayCheckin ? (
-                <View style={styles.glassCard}>
+                <View style={[styles.glassCard, styles.checkinCard]}>
                   <Text style={styles.checkinTitle}>Quick check-in</Text>
                   <Text style={styles.checkinSubtitle}>How are you feeling today?</Text>
 
@@ -428,7 +456,7 @@ export default function MicroGoalsScreen() {
                       {MOODS.map(mood => (
                         <TouchableOpacity
                           key={mood.value}
-                          style={styles.moodBtn}
+                          style={[styles.moodBtn, styles.moodBtnOnTint]}
                           onPress={() => handleMoodSelect(mood.value)}
                         >
                           <Text style={styles.moodText}>{mood.label}</Text>
@@ -439,7 +467,7 @@ export default function MicroGoalsScreen() {
                 </View>
               ) : (
                 <View style={styles.moodBanner}>
-                  <Ionicons name="sunny-outline" size={20} color="#6D28D9" style={{ marginRight: 8 }} />
+                  <Ionicons name="sunny-outline" size={20} color="#362215" style={{ marginRight: 8 }} />
                   <Text style={styles.moodBannerText}>
                     You checked in as <Text style={{ fontWeight: 'bold' }}>{todayCheckin.mood.toUpperCase()}</Text> today.
                   </Text>
@@ -468,7 +496,7 @@ export default function MicroGoalsScreen() {
               {/* Symptom empathy dialogue message */}
               {symptomData?.dialogueMessage && !symptomData?.safetyOverride ? (
                 <View style={styles.dialogueBanner}>
-                  <Ionicons name="sparkles" size={18} color="#6D28D9" style={{ marginRight: 8, marginTop: 2 }} />
+                  <Ionicons name="sparkles" size={18} color="#362215" style={{ marginRight: 8, marginTop: 2 }} />
                   <Text style={styles.dialogueBannerText}>{symptomData.dialogueMessage}</Text>
                 </View>
               ) : null}
@@ -503,90 +531,37 @@ export default function MicroGoalsScreen() {
             ========================================== */}
         {activeTab === "progress" && (
           <View style={styles.tabSection}>
-            {/* Weekly Symptom Summary */}
+            {/* This week, at a glance */}
             {symptomWeeklySummary && (
-              <View style={styles.glassCard}>
-                <Text style={styles.sectionTitle}>Weekly Reflection</Text>
-                <Text style={styles.checkinSubtitle}>{symptomWeeklySummary.reflectionMessage}</Text>
-                
-                <View style={styles.statsSummaryGrid}>
-                  <View style={styles.statSummaryBox}>
-                    <Text style={styles.statSummaryNum}>{symptomWeeklySummary.goalsCompleted}</Text>
-                    <Text style={styles.statSummaryLabel}>Completed</Text>
+              <View style={styles.statRow}>
+                {[
+                  { num: symptomWeeklySummary.goalsCompleted, label: "Done", tint: "#D9EFCB" },
+                  { num: symptomWeeklySummary.goalsSkipped, label: "Skipped", tint: "#ECEAF8" },
+                  { num: `+${symptomWeeklySummary.calmPointsEarned}`, label: "Points", tint: "#FCE9AE" },
+                  { num: symptomWeeklySummary.avgIntensityDrop > 0 ? `-${symptomWeeklySummary.avgIntensityDrop}` : "0", label: "Intensity", tint: "#FDE0C4" },
+                ].map((stat) => (
+                  <View key={stat.label} style={[styles.statTile, { backgroundColor: stat.tint }]}>
+                    <Text style={styles.statSummaryNum}>{stat.num}</Text>
+                    <Text style={styles.statSummaryLabel}>{stat.label}</Text>
                   </View>
-                  <View style={styles.statSummaryBox}>
-                    <Text style={styles.statSummaryNum}>{symptomWeeklySummary.goalsSkipped}</Text>
-                    <Text style={styles.statSummaryLabel}>Skipped</Text>
-                  </View>
-                  <View style={styles.statSummaryBox}>
-                    <Text style={[styles.statSummaryNum, { color: '#8B6518' }]}>+{symptomWeeklySummary.calmPointsEarned}</Text>
-                    <Text style={styles.statSummaryLabel}>Calm Points</Text>
-                  </View>
-                  <View style={styles.statSummaryBox}>
-                    <Text style={[styles.statSummaryNum, { color: Colors.primary }]}>
-                      {symptomWeeklySummary.avgIntensityDrop > 0 ? `-${symptomWeeklySummary.avgIntensityDrop}` : "0"}
-                    </Text>
-                    <Text style={styles.statSummaryLabel}>Avg Drop</Text>
-                  </View>
-                </View>
-
-                {symptomWeeklySummary.modelingMessage ? (
-                  <View style={styles.modelingBox}>
-                    <Ionicons name="bulb-outline" size={16} color="#6D28D9" style={{ marginRight: 6 }} />
-                    <Text style={styles.modelingText}>"{symptomWeeklySummary.modelingMessage}"</Text>
-                  </View>
-                ) : null}
+                ))}
               </View>
             )}
 
             {/* Weekly Missions */}
-            <View style={styles.glassCard}>
-              <Text style={styles.sectionTitle}>This week</Text>
-              <Text style={styles.checkinSubtitle}>A few gentle ways to keep showing up. Your progress resets each Monday.</Text>
-
+            <View style={[styles.glassCard, styles.weekCard]}>
+              <View style={styles.ringHeader}>
+                <Text style={[styles.sectionTitle, styles.ringTitle]}>This week</Text>
+                <View style={styles.rewardChip}>
+                  <Ionicons name={weeklyMission?.completed ? "checkmark-circle" : "gift"} size={13} color="#8B6518" />
+                  <Text style={styles.rewardChipText}>{weeklyMission?.completed ? "Claimed" : "100 points"}</Text>
+                </View>
+              </View>
               {weeklyMission ? (
-                <View style={{ gap: 12, marginTop: 10 }}>
-                  {/* Goal count track */}
-                  <View style={styles.missionProgressBox}>
-                    <View style={styles.missionHeaderRow}>
-                      <Text style={styles.missionLabelText}>Complete 18 small steps</Text>
-                      <Text style={styles.missionProgressVal}>{weeklyMission.goalCountCurrent} / {weeklyMission.goalCountTarget}</Text>
-                    </View>
-                    <View style={styles.missionTrack}>
-                      <View style={[styles.missionBar, { width: `${Math.min(1, weeklyMission.goalCountCurrent / weeklyMission.goalCountTarget) * 100}%` }]} />
-                    </View>
-                  </View>
-
-                  {/* Relaxation practice track */}
-                  <View style={styles.missionProgressBox}>
-                    <View style={styles.missionHeaderRow}>
-                      <Text style={styles.missionLabelText}>Try a relaxation exercise twice</Text>
-                      <Text style={styles.missionProgressVal}>{weeklyMission.jpmrCurrent} / {weeklyMission.jpmrTarget}</Text>
-                    </View>
-                    <View style={styles.missionTrack}>
-                      <View style={[styles.missionBar, { width: `${Math.min(1, weeklyMission.jpmrCurrent / weeklyMission.jpmrTarget) * 100}%` }]} />
-                    </View>
-                  </View>
-
-                  {/* Journaling track */}
-                  <View style={styles.missionProgressBox}>
-                    <View style={styles.missionHeaderRow}>
-                      <Text style={styles.missionLabelText}>Write down how you feel on 5 days</Text>
-                      <Text style={styles.missionProgressVal}>{weeklyMission.journalCurrent} / {weeklyMission.journalTarget}</Text>
-                    </View>
-                    <View style={styles.missionTrack}>
-                      <View style={[styles.missionBar, { width: `${Math.min(1, weeklyMission.journalCurrent / weeklyMission.journalTarget) * 100}%` }]} />
-                    </View>
-                  </View>
-
-                  <View style={styles.missionRewardFooter}>
-                    <Text style={styles.rewardText}>Reward: 100 points</Text>
-                    {weeklyMission.completed && (
-                      <View style={styles.completedMissionTag}>
-                        <Text style={styles.completedTagText}>CLAIMED</Text>
-                      </View>
-                    )}
-                  </View>
+                <View style={styles.ringRow}>
+                  <Ring value={weeklyMission.goalCountCurrent} target={weeklyMission.goalCountTarget} color="#6D5BD0" icon="footsteps" label="Steps" />
+                  <Ring value={weeklyMission.jpmrCurrent} target={weeklyMission.jpmrTarget} color="#2F8F6B" icon="leaf" label="Relax" />
+                  <Ring value={weeklyMission.journalCurrent} target={weeklyMission.journalTarget} color="#D9702B" icon="create" label="Journal" />
                 </View>
               ) : (
                 <ActivityIndicator size="small" color={Colors.primary} />
@@ -594,38 +569,20 @@ export default function MicroGoalsScreen() {
             </View>
 
             {/* Monthly Challenge */}
-            <View style={styles.glassCard}>
-              <Text style={styles.sectionTitle}>This month</Text>
+            <View style={[styles.glassCard, styles.monthCard]}>
+              <View style={styles.ringHeader}>
+                <Text style={[styles.sectionTitle, styles.ringTitle]}>This month</Text>
+                {monthlyChallenge && (
+                  <View style={styles.rewardChip}>
+                    <Ionicons name={monthlyChallenge.completed ? "checkmark-circle" : "ribbon"} size={13} color="#8B6518" />
+                    <Text style={styles.rewardChipText}>{monthlyChallenge.badgeRewardName}</Text>
+                  </View>
+                )}
+              </View>
               {monthlyChallenge ? (
-                <View style={{ gap: 12, marginTop: 10 }}>
-                  <View style={styles.missionProgressBox}>
-                    <View style={styles.missionHeaderRow}>
-                      <Text style={styles.missionLabelText}>Complete 70 small steps</Text>
-                      <Text style={styles.missionProgressVal}>{monthlyChallenge.goalCountCurrent} / {monthlyChallenge.goalCountTarget}</Text>
-                    </View>
-                    <View style={styles.missionTrack}>
-                      <View style={[styles.missionBar, { backgroundColor: '#8B5CF6', width: `${Math.min(1, monthlyChallenge.goalCountCurrent / monthlyChallenge.goalCountTarget) * 100}%` }]} />
-                    </View>
-                  </View>
-
-                  <View style={styles.missionProgressBox}>
-                    <View style={styles.missionHeaderRow}>
-                      <Text style={styles.missionLabelText}>Reach 20 Day Streak</Text>
-                      <Text style={styles.missionProgressVal}>{monthlyChallenge.streakCurrent} / {monthlyChallenge.streakTarget}</Text>
-                    </View>
-                    <View style={styles.missionTrack}>
-                      <View style={[styles.missionBar, { backgroundColor: '#8B5CF6', width: `${Math.min(1, monthlyChallenge.streakCurrent / monthlyChallenge.streakTarget) * 100}%` }]} />
-                    </View>
-                  </View>
-
-                  <View style={styles.monthlyRewardBox}>
-                    <Text style={styles.rewardText}>Exclusive Reward: {monthlyChallenge.badgeRewardName} Badge</Text>
-                    {monthlyChallenge.completed && (
-                      <View style={[styles.completedMissionTag, { backgroundColor: '#8B5CF6' }]}>
-                        <Text style={styles.completedTagText}>UNLOCKED</Text>
-                      </View>
-                    )}
-                  </View>
+                <View style={styles.ringRow}>
+                  <Ring value={monthlyChallenge.goalCountCurrent} target={monthlyChallenge.goalCountTarget} color="#6D5BD0" icon="footsteps" label="Steps" />
+                  <Ring value={monthlyChallenge.streakCurrent} target={monthlyChallenge.streakTarget} color="#D9702B" icon="flame" label="Day streak" />
                 </View>
               ) : (
                 <ActivityIndicator size="small" color={Colors.primary} />
@@ -639,12 +596,16 @@ export default function MicroGoalsScreen() {
                 {BADGES_DEFINITIONS.map(badge => {
                   const isEarned = badgesEarned.some(b => b.badgeId === badge.id);
                   return (
-                    <View key={badge.id} style={[styles.badgeItemBox, !isEarned && styles.badgeLocked]}>
-                      <View style={[styles.badgeIcon, { backgroundColor: isEarned ? badge.color + "15" : "#E2E8F0" }]}>
-                        <Ionicons name={badge.icon as any} size={28} color={isEarned ? badge.color : "#94A3B8"} />
+                    <View
+                      key={badge.id}
+                      style={[styles.badgeItemBox, styles.badgeCell, !isEarned && styles.badgeLocked]}
+                      accessible
+                      accessibilityLabel={`${badge.name}: ${badge.desc}, ${isEarned ? "earned" : "locked"}`}
+                    >
+                      <View style={[styles.badgeIcon, { backgroundColor: badge.color + "22" }]}>
+                        <Ionicons name={badge.icon as any} size={24} color={badge.color} />
                       </View>
                       <Text style={styles.badgeNameText}>{badge.name}</Text>
-                      <Text style={styles.badgeDescText}>{badge.desc}</Text>
                     </View>
                   );
                 })}
@@ -658,91 +619,73 @@ export default function MicroGoalsScreen() {
             ========================================== */}
         {activeTab === "history" && (
           <View style={styles.tabSection}>
-            {/* Short Stats Summary */}
-            <View style={styles.glassCard}>
-              <Text style={styles.sectionTitle}>Your progress</Text>
-              <View style={styles.analyticsRow}>
-                <View style={styles.analyticBlock}>
-                  <Text style={styles.analyticVal}>{(weeklySummary as any)?.completionRate ? `${Math.round((weeklySummary as any).completionRate)}%` : "0%"}</Text>
-                  <Text style={styles.analyticLbl}>Completion Rate</Text>
-                </View>
-                <View style={styles.verticalDivider} />
-                <View style={styles.analyticBlock}>
-                  <Text style={styles.analyticVal}>{(goalHistory ?? []).filter(g => g.completed).length}</Text>
-                  <Text style={styles.analyticLbl}>All Completed</Text>
-                </View>
+            <View style={styles.statRow}>
+              <View style={[styles.statTile, { backgroundColor: "#ECEAF8" }]}>
+                <Text style={styles.analyticVal}>{(weeklySummary as any)?.completionRate ? `${Math.round((weeklySummary as any).completionRate)}%` : "0%"}</Text>
+                <Text style={styles.statSummaryLabel}>Completion rate</Text>
+              </View>
+              <View style={[styles.statTile, { backgroundColor: "#D9EFCB" }]}>
+                <Text style={styles.analyticVal}>{(goalHistory ?? []).filter(g => g.completed).length}</Text>
+                <Text style={styles.statSummaryLabel}>All completed</Text>
               </View>
             </View>
 
-            {/* Mood Before vs After completion logs */}
-            <View style={styles.glassCard}>
-              <Text style={styles.sectionTitle}>Feeling Shifts (After vs Before)</Text>
-              {goalHistory.filter(g => g.completed && g.feelingAfter).length === 0 ? (
-                <Text style={styles.emptyText}>Complete goals and track your feelings to view dynamic shifts here.</Text>
-              ) : (
-                <View style={{ gap: 8, marginTop: 10 }}>
-                  {goalHistory.filter(g => g.completed && g.feelingAfter).slice(0, 5).map(g => {
-                    let feelLabel = "Same";
-                    let badgeBg = "#F1F5F9";
-                    let badgeColor = "#64748B";
-                    if (g.feelingAfter === "better") {
-                      feelLabel = "Better";
-                      badgeBg = "#D1FAE5";
-                      badgeColor = "#065F46";
-                    } else if (g.feelingAfter === "worse") {
-                      feelLabel = "Worse";
-                      badgeBg = "#FEE2E2";
-                      badgeColor = "#991B1B";
-                    }
-
-                    return (
-                      <View key={g._id} style={styles.historyRowItem}>
-                        <Text style={styles.historyRowTitle}>{g.goalTitle}</Text>
-                        <View style={[styles.feelingBadge, { backgroundColor: badgeBg }]}>
-                          <Text style={[styles.feelingBadgeText, { color: badgeColor, fontWeight: '700' }]}>{feelLabel}</Text>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
+            {/* How finished steps felt */}
+            <View style={[styles.glassCard, styles.feltCard]}>
+              <Text style={styles.sectionTitle}>How they felt</Text>
+              <View style={styles.statRow}>
+                {Object.entries(FELT).map(([key, felt]) => (
+                  <View key={key} style={[styles.statTile, { backgroundColor: "#FFFFFF" }]} accessible accessibilityLabel={`${felt.label}: ${goalHistory.filter(g => g.completed && g.feelingAfter === key).length}`}>
+                    <Ionicons name={felt.icon} size={28} color={felt.ink} />
+                    <Text style={styles.statSummaryNum}>{goalHistory.filter(g => g.completed && g.feelingAfter === key).length}</Text>
+                    <Text style={styles.statSummaryLabel}>{felt.label}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
 
-            {/* Completed Logs Timeline */}
-            <View style={styles.glassCard}>
-              <Text style={styles.sectionTitle}>History Timeline</Text>
-              {goalHistory.length === 0 ? (
-                <Text style={styles.emptyText}>Your goal timeline is empty. Start today!</Text>
-              ) : (
-                <View style={{ gap: 10, marginTop: 10 }}>
-                  {goalHistory.slice(0, 15).map(g => (
-                    <View key={g._id} style={styles.historyTimelineCard}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.historyGoalName, g.skipped && { textDecorationLine: 'line-through', color: '#94A3B8' }]}>
-                          {g.goalTitle}
-                        </Text>
+            {/* Recent steps */}
+            <Text style={styles.sectionTitle}>Recent</Text>
+            {goalHistory.length === 0 ? (
+              <View style={styles.emptyHistory}>
+                <Ionicons name="leaf-outline" size={28} color="#7B8CA8" />
+                <Text style={styles.statSummaryLabel}>No steps yet</Text>
+              </View>
+            ) : (
+              <View style={{ gap: 8, width: '100%' }}>
+                {goalHistory.slice(0, 15).map(g => {
+                  const status = g.completed
+                    ? { label: "completed", icon: "checkmark" as const, tint: "#D9EFCB", ink: "#2F6B2A" }
+                    : g.skipped
+                    ? { label: "skipped", icon: "close" as const, tint: "#EDEAE6", ink: "#736B66" }
+                    : { label: "pending", icon: "time-outline" as const, tint: "#FCE9AE", ink: "#7A5600" };
+                  const felt = g.completed ? FELT[g.feelingAfter as keyof typeof FELT] : undefined;
+                  return (
+                    <View key={g._id} style={styles.recentRow} accessible accessibilityLabel={`${g.goalTitle}, ${status.label}${felt ? `, felt ${felt.label.toLowerCase()}` : ""}`}>
+                      <View style={[styles.recentIcon, { backgroundColor: status.tint }]}>
+                        <Ionicons name={status.icon} size={18} color={status.ink} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.historyGoalName, g.skipped && { color: '#8A817A' }]} numberOfLines={1}>{g.goalTitle}</Text>
                         <Text style={styles.historyGoalDate}>
                           {new Date(g.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                         </Text>
                       </View>
-                      <View style={[styles.statusTag, { backgroundColor: g.completed ? "#D1FAE5" : "#F1F5F9" }]}>
-                        <Text style={[styles.statusTagText, { color: g.completed ? "#065F46" : "#64748B" }]}>
-                          {g.completed ? "COMPLETED" : g.skipped ? "SKIPPED" : "PENDING"}
-                        </Text>
-                      </View>
+                      {felt && <Ionicons name={felt.icon} size={22} color={felt.ink} />}
                     </View>
-                  ))}
-                </View>
-              )}
-            </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
         )}
       </ScrollView>
 
       {/* Goal details */}
-      <Modal visible={isDetailsVisible} transparent animationType="slide">
+      <PopupModal visible={isDetailsVisible} onRequestClose={() => setIsDetailsVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsDetailsVisible(false)} accessibilityLabel="Close" />
+          <Sheet style={styles.modalContent}>
             {selectedGoal && (
               <View style={{ width: '100%' }}>
                 <View style={styles.modalHeader}>
@@ -774,14 +717,15 @@ export default function MicroGoalsScreen() {
                 </View>
               </View>
             )}
-          </View>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* Reminder scheduling */}
-      <Modal visible={isScheduleVisible} transparent animationType="slide">
+      <PopupModal visible={isScheduleVisible} onRequestClose={() => setIsScheduleVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsScheduleVisible(false)} accessibilityLabel="Close" />
+          <Sheet style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Set a reminder</Text>
               <TouchableOpacity onPress={() => setIsScheduleVisible(false)}>
@@ -809,14 +753,15 @@ export default function MicroGoalsScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-          </View>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* SNOOZE PANEL */}
-      <Modal visible={isSnoozeVisible} transparent animationType="slide">
+      <PopupModal visible={isSnoozeVisible} onRequestClose={() => setIsSnoozeVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsSnoozeVisible(false)} accessibilityLabel="Close" />
+          <Sheet style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Snooze Reminder</Text>
               <TouchableOpacity onPress={() => setIsSnoozeVisible(false)}>
@@ -841,40 +786,46 @@ export default function MicroGoalsScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-          </View>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* Quick post-task check-in */}
-      <Modal visible={isFeelingVisible} transparent animationType="fade">
+      <PopupModal visible={isFeelingVisible} onRequestClose={() => setIsFeelingVisible(false)}>
         <View style={styles.feelingOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsFeelingVisible(false)} accessibilityLabel="Close" />
           <View style={styles.feelingModalContent}>
+            <View style={styles.feelingArtTop} pointerEvents="none" />
+            <View style={styles.feelingArtSide} pointerEvents="none" />
             <Text style={styles.feelingPromptTitle}>How did that feel?</Text>
             <Text style={styles.feelingPromptDesc}>There’s no right answer. Just choose what feels closest.</Text>
 
             <View style={styles.feelingActionRow}>
-              {[
-                { label: "Better", val: "better" },
-                { label: "Same", val: "same" },
-                { label: "Worse", val: "worse" }
-              ].map(opt => (
+              {([
+                { label: "Better", val: "better", icon: "happy-outline", tint: "#D9EFCB" },
+                { label: "Same", val: "same", icon: "remove-circle-outline", tint: "#FCE9AE" },
+                { label: "Worse", val: "worse", icon: "sad-outline", tint: "#DDD8FA" }
+              ] as const).map(opt => (
                 <TouchableOpacity
                   key={opt.val}
-                  style={styles.feelingCardOption}
+                  style={[styles.feelingCardOption, { backgroundColor: opt.tint }]}
+                  accessibilityRole="button"
                   onPress={() => handleCompleteWithFeeling(opt.val)}
                 >
+                  <Ionicons name={opt.icon} size={28} color={Colors.text} />
                   <Text style={styles.feelingCardOptionText}>{opt.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
           </View>
         </View>
-      </Modal>
+      </PopupModal>
 
       {/* CELEBRATION MODAL */}
-      <Modal visible={isCelebrationVisible} transparent animationType="slide">
+      <PopupModal visible={isCelebrationVisible} onRequestClose={() => setIsCelebrationVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.celebrationContent}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsCelebrationVisible(false)} accessibilityLabel="Close" />
+          <Sheet style={styles.celebrationContent}>
             <View style={{ alignItems: 'center', marginBottom: 12 }}>
               <EmotyAvatar state="celebrating" size="md" />
             </View>
@@ -902,9 +853,9 @@ export default function MicroGoalsScreen() {
               onPress={() => setIsCelebrationVisible(false)}
               style={[styles.actionBtn, { marginTop: 20 }]}
             />
-          </View>
+          </Sheet>
         </View>
-      </Modal>
+      </PopupModal>
 
       {isMutationLoading && (
         <View style={StyleSheet.absoluteFill} pointerEvents="auto">
@@ -925,7 +876,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F4F3FF',
+    backgroundColor: '#F7F4F2',
   },
   content: {
     padding: Theme.spacing.lg,
@@ -952,14 +903,17 @@ const styles = StyleSheet.create({
   },
   todayOverview: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FDE0C4',
+    overflow: 'hidden',
     borderRadius: 24,
     padding: Theme.spacing.lg,
     borderWidth: 1,
-    borderColor: '#E6EAF2',
+    borderColor: '#F8CDA6',
     marginBottom: Theme.spacing.md,
     ...Theme.shadows.tertiary,
   },
+  overviewArtBig: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -40, bottom: -70, backgroundColor: '#FBC9A0', opacity: 0.55 },
+  overviewArtSmall: { position: 'absolute', width: 70, height: 70, borderRadius: 35, right: 80, bottom: -34, backgroundColor: '#FCD5B5' },
   todayOverviewTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -969,7 +923,7 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fontFamily.bold,
     fontSize: 10,
     letterSpacing: 1.2,
-    color: '#75829A',
+    color: '#8A4B25',
     marginBottom: 3,
   },
   todayOverviewTitle: {
@@ -983,7 +937,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 7,
-    backgroundColor: '#FFF8E7',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
   },
   pointsPillText: {
@@ -1012,7 +966,7 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: '#EEF1F6',
+    backgroundColor: '#FFFFFF',
   },
   todayProgressFill: {
     height: '100%',
@@ -1063,18 +1017,18 @@ const styles = StyleSheet.create({
   verticalDivider: {
     width: 1,
     height: '70%',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E8E1DD',
     alignSelf: 'center',
   },
   tabsRow: {
     flexDirection: 'row',
     width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.4)',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 4,
     marginBottom: Theme.spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
+    borderWidth: 1.5,
+    borderColor: '#CDBFAF',
   },
   tabButton: {
     flex: 1,
@@ -1111,6 +1065,22 @@ const styles = StyleSheet.create({
     ...Theme.shadows.tertiary,
     marginBottom: Theme.spacing.md,
   },
+  checkinCard: { backgroundColor: '#ECEAF8', borderColor: '#D9D4F3' },
+  moodBtnOnTint: { backgroundColor: '#FFFFFF', borderColor: '#D9D4F3' },
+  statRow: { flexDirection: 'row', gap: 8, width: '100%' },
+  statTile: { flex: 1, borderRadius: 18, paddingVertical: 12, alignItems: 'center' },
+  weekCard: { backgroundColor: '#ECEAF8', borderColor: '#D9D4F3', marginBottom: 0 },
+  monthCard: { backgroundColor: '#FDE0C4', borderColor: '#F8CDA6', marginBottom: 0 },
+  ringHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  ringTitle: { width: undefined, flex: 1, marginBottom: 0 },
+  ringRow: { flexDirection: 'row', justifyContent: 'space-around' },
+  rewardChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFFFFF', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
+  rewardChipText: { fontFamily: Theme.fontFamily.bold, fontSize: 11, color: '#8B6518' },
+  badgeCell: { width: '31%' },
+  feltCard: { backgroundColor: '#FDE0C4', borderColor: '#F8CDA6', marginBottom: 0, gap: 10 },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 12, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#ECE7DD' },
+  recentIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  emptyHistory: { alignItems: 'center', gap: 6, paddingVertical: 28 },
   checkinTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 16,
@@ -1130,7 +1100,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   moodBtn: {
-    backgroundColor: '#FAF5FF',
+    backgroundColor: '#FBF9F8',
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: '#E8DFFA',
@@ -1145,7 +1115,7 @@ const styles = StyleSheet.create({
   moodBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF5FF',
+    backgroundColor: '#FBF9F8',
     borderWidth: 1.5,
     borderColor: '#E8DFFA',
     padding: Theme.spacing.md,
@@ -1187,7 +1157,7 @@ const styles = StyleSheet.create({
   },
   goalCardCompleted: {
     opacity: 0.6,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FBF9F8',
   },
   challengeGoalCard: {
     borderColor: '#F59E0B',
@@ -1198,7 +1168,7 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     borderWidth: 2,
-    borderColor: '#CBD5E1',
+    borderColor: '#D6CFCB',
     marginRight: 12,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1249,7 +1219,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FAF5FF',
+    backgroundColor: '#FBF9F8',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
@@ -1289,7 +1259,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E8E1DD',
     paddingTop: Theme.spacing.xs + 2,
     marginTop: 4,
   },
@@ -1314,7 +1284,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E8E1DD',
     paddingTop: Theme.spacing.xs + 2,
     marginTop: 4,
   },
@@ -1386,7 +1356,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   feelingBadge: {
-    backgroundColor: '#FAF5FF',
+    backgroundColor: '#FBF9F8',
     borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -1402,7 +1372,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FBF9F8',
     borderRadius: 14,
     padding: Theme.spacing.md,
   },
@@ -1427,7 +1397,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+
     justifyContent: 'flex-end',
   },
   modalContent: {
@@ -1435,9 +1405,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: Theme.spacing.lg,
-    paddingBottom: Platform.OS === 'ios' ? 34 : 28,
-    width: '100%',
-  },
+
+    width: '100%', paddingBottom: 8 + (initialWindowMetrics?.insets.bottom ?? 0) },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1470,7 +1439,7 @@ const styles = StyleSheet.create({
     padding: Theme.spacing.md,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#EDE9FE',
+    borderColor: '#EEF1E4',
   },
   detailLabel: {
     fontFamily: Theme.fontFamily.bold,
@@ -1498,7 +1467,7 @@ const styles = StyleSheet.create({
     minWidth: '45%',
     backgroundColor: '#F9F8FF',
     borderWidth: 1.5,
-    borderColor: '#EDE9FE',
+    borderColor: '#EEF1E4',
     borderRadius: 18,
     paddingVertical: Theme.spacing.md,
     alignItems: 'center',
@@ -1510,17 +1479,20 @@ const styles = StyleSheet.create({
   },
   feelingOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+
     justifyContent: 'center',
     alignItems: 'center',
   },
   feelingModalContent: {
-    backgroundColor: '#FFF',
+    backgroundColor: '#FFF3E8',
+    overflow: 'hidden',
     borderRadius: 24,
     padding: Theme.spacing.lg,
     width: width - 48,
     alignItems: 'center',
   },
+  feelingArtTop: { position: 'absolute', width: 130, height: 130, borderRadius: 65, top: -70, right: -35, backgroundColor: '#FBC9A0', opacity: 0.6 },
+  feelingArtSide: { position: 'absolute', width: 60, height: 60, borderRadius: 30, top: -18, left: -20, backgroundColor: '#FCD9BB' },
   feelingPromptTitle: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 18,
@@ -1542,12 +1514,10 @@ const styles = StyleSheet.create({
   },
   feelingCardOption: {
     flex: 1,
-    backgroundColor: '#FAF5FF',
-    borderWidth: 1.5,
-    borderColor: '#EDE9FE',
     borderRadius: 16,
     paddingVertical: Theme.spacing.md,
     alignItems: 'center',
+    gap: 6,
   },
   feelingCardOptionText: {
     fontFamily: Theme.fontFamily.bold,
@@ -1578,7 +1548,7 @@ const styles = StyleSheet.create({
   levelUpNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF5FF',
+    backgroundColor: '#FBF9F8',
     borderWidth: 1.5,
     borderColor: '#F59E0B',
     padding: Theme.spacing.md,
@@ -1626,17 +1596,17 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   sectionBadgeCbt: {
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#EEF1E4',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#DDD6FE',
+    borderColor: '#E5EAD7',
   },
   sectionBadgeCbtText: {
     fontFamily: Theme.fontFamily.bold,
     fontSize: 10,
-    color: '#6D28D9',
+    color: '#362215',
   },
   sectionBadgeAssigned: {
     backgroundColor: '#ECFDF5',
@@ -1659,16 +1629,16 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   cbtGoalCardBorder: {
-    borderColor: '#DDD6FE',
-    backgroundColor: '#FAF5FF',
+    borderColor: '#E5EAD7',
+    backgroundColor: '#FBF9F8',
   },
   conditionGoalCardBorder: {
-    borderColor: '#E2E8F0',
+    borderColor: '#E8E1DD',
   },
   cbtBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EDE9FE',
+    backgroundColor: '#EEF1E4',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -1676,7 +1646,7 @@ const styles = StyleSheet.create({
   cbtBadgeText: {
     fontSize: 9,
     fontFamily: Theme.fontFamily.bold,
-    color: '#6D28D9',
+    color: '#362215',
   },
   assignedBadge: {
     flexDirection: 'row',
@@ -1697,7 +1667,7 @@ const styles = StyleSheet.create({
     padding: Theme.spacing.md,
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: '#D6CFCB',
     borderStyle: 'dashed',
     marginVertical: 4,
   },
@@ -1717,7 +1687,7 @@ const styles = StyleSheet.create({
   aiReasonBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(124, 58, 237, 0.08)',
+    backgroundColor: 'rgba(47, 107, 102, 0.08)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -1726,10 +1696,13 @@ const styles = StyleSheet.create({
   aiReasonText: {
     fontFamily: Theme.fontFamily.medium,
     fontSize: 11,
-    color: '#6D28D9',
+    color: '#362215',
     flex: 1,
   },
   slotBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -1743,9 +1716,9 @@ const styles = StyleSheet.create({
   dialogueBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#F5F3FF',
+    backgroundColor: '#F7F4F2',
     borderWidth: 1,
-    borderColor: '#DDD6FE',
+    borderColor: '#E5EAD7',
     borderRadius: 16,
     padding: 12,
     marginVertical: 4,
@@ -1755,7 +1728,7 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fontFamily.medium,
     fontSize: 12,
     lineHeight: 18,
-    color: '#5B21B6',
+    color: '#362215',
   },
   safetyCardBox: {
     backgroundColor: '#FEF2F2',
@@ -1796,9 +1769,9 @@ const styles = StyleSheet.create({
   },
   statSummaryBox: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FBF9F8',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E8E1DD',
     borderRadius: 12,
     paddingVertical: 10,
     alignItems: 'center',
@@ -1817,7 +1790,7 @@ const styles = StyleSheet.create({
   modelingBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F3FF',
+    backgroundColor: '#F7F4F2',
     borderRadius: 10,
     padding: 10,
     marginTop: 4,
@@ -1827,6 +1800,6 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fontFamily.medium,
     fontSize: 11,
     fontStyle: 'italic',
-    color: '#5B21B6',
+    color: '#362215',
   },
 });
